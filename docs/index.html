@@ -149,14 +149,14 @@ validateZenginKana(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>, { maxByt
         <div>
           <h3>unpkg</h3>
           <div class="copy-row">
-            <pre class="code-block" tabindex="0"><code id="unpkg-url">https://unpkg.com/ja-zengin-utils@0.1.0/dist/index.js</code></pre>
+            <pre class="code-block" tabindex="0"><code id="unpkg-url">https://unpkg.com/ja-zengin-utils@0.1.1/dist/index.js</code></pre>
             <button class="secondary" type="button" data-copy="unpkg-url" aria-label="unpkgのURLをコピー" hidden>コピー</button>
           </div>
         </div>
         <div>
           <h3>jsDelivr</h3>
           <div class="copy-row">
-            <pre class="code-block" tabindex="0"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.1.0/dist/index.js</code></pre>
+            <pre class="code-block" tabindex="0"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.1.1/dist/index.js</code></pre>
             <button class="secondary" type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
           </div>
         </div>
@@ -164,7 +164,7 @@ validateZenginKana(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>, { maxByt
       <p class="status" role="status" data-copy-status></p>
       <h3 class="guide-note">HTML で使う例</h3>
       <pre class="code-block" tabindex="0" aria-label="unpkgでESMを使うHTMLの例"><code>&lt;script type="module"&gt;
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.1.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.1.1/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
 &lt;/script&gt;</code></pre>
@@ -198,13 +198,38 @@ validateZenginKana(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>, { maxByt
             <a href="https://fusaihanabi.github.io/tiny-ja-date/" aria-label="tiny-ja-date のライブデモ">ライブデモ</a>
           </div>
         </li>
-      </ul>
-      <h3 class="related-subtitle">開発中の関連プロジェクト</h3>
-      <ul class="related-grid development-grid">
-        <li class="card related-card"><h4>ja-char-check</h4><p>CSVなどの出力前に文字コードとバイト数を確認します。</p></li>
-        <li class="card related-card"><h4>ja-ime-utils</h4><p>IMEの変換確定とフォームの送信操作を区別します。</p></li>
-        <li class="card related-card"><h4>ja-input-mask</h4><p>先頭ゼロを保持しながら、IMEに配慮して口座番号の入力欄を整形します。</p></li>
-        <li class="card related-card"><h4>tiny-ja-money</h4><p>円額の読み取り・表示や、支払額の計算・按分に使えます。</p></li>
+        <li class="card related-card">
+          <h3>ja-char-check</h3>
+          <p>CSVなどの出力前に文字コードとバイト数を確認します。</p>
+          <div class="related-links">
+            <a href="https://github.com/fusaihanabi/ja-char-check" aria-label="ja-char-check の GitHub">GitHub</a>
+            <a href="https://fusaihanabi.github.io/ja-char-check/" aria-label="ja-char-check のライブデモ">ライブデモ</a>
+          </div>
+        </li>
+        <li class="card related-card">
+          <h3>ja-ime-utils</h3>
+          <p>IMEの変換確定とフォームの送信操作を区別します。</p>
+          <div class="related-links">
+            <a href="https://github.com/fusaihanabi/ja-ime-utils" aria-label="ja-ime-utils の GitHub">GitHub</a>
+            <a href="https://fusaihanabi.github.io/ja-ime-utils/" aria-label="ja-ime-utils のライブデモ">ライブデモ</a>
+          </div>
+        </li>
+        <li class="card related-card">
+          <h3>ja-input-mask</h3>
+          <p>先頭ゼロを保持しながら、IMEに配慮して口座番号の入力欄を整形します。</p>
+          <div class="related-links">
+            <a href="https://github.com/fusaihanabi/ja-input-mask" aria-label="ja-input-mask の GitHub">GitHub</a>
+            <a href="https://fusaihanabi.github.io/ja-input-mask/" aria-label="ja-input-mask のライブデモ">ライブデモ</a>
+          </div>
+        </li>
+        <li class="card related-card">
+          <h3>tiny-ja-money</h3>
+          <p>円額の読み取り・表示や、支払額の計算・按分に使えます。</p>
+          <div class="related-links">
+            <a href="https://github.com/fusaihanabi/tiny-ja-money" aria-label="tiny-ja-money の GitHub">GitHub</a>
+            <a href="https://fusaihanabi.github.io/tiny-ja-money/" aria-label="tiny-ja-money のライブデモ">ライブデモ</a>
+          </div>
+        </li>
       </ul>
     </section>
   </main>

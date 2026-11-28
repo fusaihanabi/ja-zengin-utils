@@ -2,7 +2,7 @@
 
 日本の全銀カナと、総合振込の120バイト固定長ファイルを扱う TypeScript ライブラリです。ESM と型定義を提供し、ES2020 対応のブラウザと Node.js で動作します。実行時の依存パッケージはありません。
 
-[English](README.en.md) · [デモ](#開発とデモ) · [API](API.md) · [CDN](#cdn) · [関連ライブラリ](#関連ライブラリ) · [対応仕様と出典](SPECIFICATION.md) · [変更履歴](CHANGELOG.md)
+[English](README.en.md) · [ライブデモ](https://fusaihanabi.github.io/ja-zengin-utils/) · [API](API.md) · [CDN](#cdn) · [関連ライブラリ](#関連ライブラリ) · [対応仕様と出典](SPECIFICATION.md) · [変更履歴](CHANGELOG.md)
 
 ## 使い方
 
@@ -47,14 +47,14 @@ npm 公開後は、バージョンを指定して [unpkg](https://unpkg.com/) �
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.1.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.1.1/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.1.0/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
+jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.1.1/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
 
 ## 対応範囲
 
@@ -70,7 +70,7 @@ npm run check:package
 npm run build:demo
 ```
 
-GitHub Pages 用の[デモソース](docs/index.html)は `docs/` にあります。ローカルで確認する場合は `docs/` を HTTP で配信します。GitHub Pages 有効化後の URL は `https://fusaihanabi.github.io/ja-zengin-utils/` です。全銀カナの検証、架空の総合振込ファイルの生成・保存、端末上のファイルの解析をブラウザ内で試せます。
+ライブデモでは全銀カナの検証、架空の総合振込ファイルの生成・保存、端末上のファイルの解析をブラウザ内で試せます。ローカルで確認する場合は `docs/` を HTTP で配信します。[ライブデモ](https://fusaihanabi.github.io/ja-zengin-utils/) · [デモソース](docs/index.html)
 
 ## 関連ライブラリ
 
@@ -81,13 +81,10 @@ GitHub Pages 用の[デモソース](docs/index.html)は `docs/` にあります
 | `normalize-ja-input` | 全角・半角、空白、ハイフンなど、フォーム入力の表記ゆれを整える | [GitHub](https://github.com/fusaihanabi/normalize-ja-input) · [ライブデモ](https://fusaihanabi.github.io/normalize-ja-input/) |
 | `ja-form-validators` | 郵便番号、電話番号、フリガナなど、申請フォームの入力形式を検証する | [GitHub](https://github.com/fusaihanabi/ja-form-validators) · [ライブデモ](https://fusaihanabi.github.io/ja-form-validators/) |
 | `tiny-ja-date` | 振込指定日などの日付を日本語で表示し、設定した営業日ルールで日付を計算する | [GitHub](https://github.com/fusaihanabi/tiny-ja-date) · [ライブデモ](https://fusaihanabi.github.io/tiny-ja-date/) |
-
-### 開発中の関連プロジェクト
-
-- `ja-char-check` は、CSVなどの出力前に文字コードで表現できる文字かを確認し、バイト数を数えます。
-- `ja-ime-utils` は、日本語入力の変換確定とフォームの送信操作を区別します。
-- `ja-input-mask` は、口座番号の先頭ゼロを保持しながら、IMEに配慮して入力欄を整形します。
-- `tiny-ja-money` は、円額の読み取り・表示や、振込元となる支払額の計算・按分に使えます。
+| `ja-char-check` | CSVなどの出力前に文字コードの互換性とバイト数を確認する | [GitHub](https://github.com/fusaihanabi/ja-char-check) · [ライブデモ](https://fusaihanabi.github.io/ja-char-check/) |
+| `ja-ime-utils` | 日本語入力の変換確定とフォームの送信操作を区別する | [GitHub](https://github.com/fusaihanabi/ja-ime-utils) · [ライブデモ](https://fusaihanabi.github.io/ja-ime-utils/) |
+| `ja-input-mask` | 口座番号の先頭ゼロを保持しながら、IMEに配慮して入力欄を整形する | [GitHub](https://github.com/fusaihanabi/ja-input-mask) · [ライブデモ](https://fusaihanabi.github.io/ja-input-mask/) |
+| `tiny-ja-money` | 円額の読み取り・表示や、支払額の計算・按分を行う | [GitHub](https://github.com/fusaihanabi/tiny-ja-money) · [ライブデモ](https://fusaihanabi.github.io/tiny-ja-money/) |
 
 [Fusai Hanabi OSS](https://dl.fusai-hanabi.com/)
 

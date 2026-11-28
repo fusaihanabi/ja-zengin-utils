@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.1.0 — Unreleased
+## 0.1.1 — Unreleased
+
+- Added GitHub and live-demo links for ja-char-check, ja-ime-utils, ja-input-mask, and tiny-ja-money to both READMEs and the demo.
+- Linked the published GitHub Pages demo and updated the version in the npm CDN examples.
+
+## 0.1.0
 
 - Added byte-based validation and explicit normalization for Zengin kana, with positional change details and corporate abbreviation formatting.
 - Added Japanese bank account format validation, including explicit padding for short account numbers.

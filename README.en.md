@@ -2,7 +2,7 @@
 
 TypeScript utilities for Zengin kana and Japanese bulk bank transfer files with 120-byte fixed-width records. The package provides ESM and type declarations for ES2020-compatible browsers and Node.js and has zero runtime dependencies.
 
-[日本語](README.md) · [Demo](#development-and-demo) · [API](API.md) · [CDN](#cdn) · [Related libraries](#related-libraries) · [Wire formats and sources](SPECIFICATION.md) · [Changelog](CHANGELOG.md)
+[日本語](README.md) · [Live demo](https://fusaihanabi.github.io/ja-zengin-utils/) · [API](API.md) · [CDN](#cdn) · [Related libraries](#related-libraries) · [Wire formats and sources](SPECIFICATION.md) · [Changelog](CHANGELOG.md)
 
 ## Usage
 
@@ -45,14 +45,14 @@ After npm publication, import the ESM entry in the browser from [unpkg](https://
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.1.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.1.1/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.1.0/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
+The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.1.1/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
 
 ## Supported files
 
@@ -60,7 +60,7 @@ The first release handles single-batch bulk transfer files with service code `21
 
 ## Development and demo
 
-Run `npm ci`, `npm run typecheck`, `npm test`, `npm run check:package`, and `npm run build:demo`. The static [demo source](docs/index.html) lives in `docs/`. Serve that directory over HTTP to preview it locally. Once GitHub Pages is enabled, its URL will be `https://fusaihanabi.github.io/ja-zengin-utils/`. Validation, sample file generation, and file parsing run inside the browser.
+Run `npm ci`, `npm run typecheck`, `npm test`, `npm run check:package`, and `npm run build:demo`. Validation, sample file generation, and file parsing run inside the browser. Serve `docs/` over HTTP to preview it locally. [Live demo](https://fusaihanabi.github.io/ja-zengin-utils/) · [Demo source](docs/index.html)
 
 ## Related libraries
 
@@ -71,13 +71,10 @@ These libraries can help build the transfer request form around the file workflo
 | `normalize-ja-input` | Normalizing width, spaces, and hyphen variants in general form fields | [GitHub](https://github.com/fusaihanabi/normalize-ja-input) · [Live demo](https://fusaihanabi.github.io/normalize-ja-input/) |
 | `ja-form-validators` | Validating postal codes, phone numbers, and furigana | [GitHub](https://github.com/fusaihanabi/ja-form-validators) · [Live demo](https://fusaihanabi.github.io/ja-form-validators/) |
 | `tiny-ja-date` | Displaying dates in Japanese and computing dates with configurable business-day rules | [GitHub](https://github.com/fusaihanabi/tiny-ja-date) · [Live demo](https://fusaihanabi.github.io/tiny-ja-date/) |
-
-### Related projects in development
-
-- `ja-char-check` checks encoding compatibility and byte counts before exporting files such as CSV.
-- `ja-ime-utils` distinguishes Japanese IME confirmation from form submission.
-- `ja-input-mask` formats input during editing and preserves leading zeros in account numbers.
-- `tiny-ja-money` parses, formats, and allocates whole-yen amounts for payment workflows.
+| `ja-char-check` | Checking encoding compatibility and byte counts before exporting files such as CSV | [GitHub](https://github.com/fusaihanabi/ja-char-check) · [Live demo](https://fusaihanabi.github.io/ja-char-check/) |
+| `ja-ime-utils` | Distinguishing Japanese IME confirmation from form submission | [GitHub](https://github.com/fusaihanabi/ja-ime-utils) · [Live demo](https://fusaihanabi.github.io/ja-ime-utils/) |
+| `ja-input-mask` | Formatting input with IME support while preserving leading zeros in account numbers | [GitHub](https://github.com/fusaihanabi/ja-input-mask) · [Live demo](https://fusaihanabi.github.io/ja-input-mask/) |
+| `tiny-ja-money` | Parsing, formatting, and allocating whole-yen amounts for payment workflows | [GitHub](https://github.com/fusaihanabi/tiny-ja-money) · [Live demo](https://fusaihanabi.github.io/tiny-ja-money/) |
 
 [Fusai Hanabi OSS](https://dl.fusai-hanabi.com/)
 
