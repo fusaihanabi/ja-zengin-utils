@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0 — Unreleased
+
+- Added byte-based validation and explicit normalization for Zengin kana, with positional change details and corporate abbreviation formatting.
+- Added Japanese bank account format validation, including explicit padding for short account numbers.
+- Added bulk transfer record and file generation, parsing, and validation for service code `21` using the single-byte `0` repertoire.
+- Added Chiba Web-EB and Kiraboshi Business Net profiles, exact yen totals, and redacted structured diagnostics.
+- Added a local-processing GitHub Pages demo, fictional sample data, boundary tests, and npm package checks.
+- Preserved leading name spaces for the Kiraboshi profile, validated binary inputs at runtime, and improved file-ending diagnostics.

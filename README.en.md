@@ -1,0 +1,84 @@
+# ja-zengin-utils
+
+TypeScript utilities for Zengin kana and Japanese bulk bank transfer files with 120-byte fixed-width records. The package provides ESM and type declarations for ES2020-compatible browsers and Node.js and has zero runtime dependencies.
+
+[日本語](README.md) · [Demo](#development-and-demo) · [API](API.md) · [CDN](#cdn) · [Related libraries](#related-libraries) · [Wire formats and sources](SPECIFICATION.md) · [Changelog](CHANGELOG.md)
+
+## Usage
+
+`npm install ja-zengin-utils` will be available after publication. From the source checkout, run `npm run build` to use the entry point at `dist/index.js`.
+
+```ts
+import { createZenginFile, normalizeZenginKana, parseZenginFile } from "ja-zengin-utils"
+
+const name = normalizeZenginKana("デモ カナ", { maxBytes: 30, allowEmpty: false })
+if (!name.validation.ok) throw new Error("Check the recipient name")
+
+const output = createZenginFile({
+  header: {
+    type: "header",
+    payerCode: "0000000021", payerName: "ｶ)ﾃﾞﾓｹｲﾘ", transferDate: "0425",
+    originator: { bankCode: "0000", branchCode: "000", depositType: "1", accountNumber: "0000001" },
+  },
+  records: [{
+    type: "data",
+    recipient: {
+      bankCode: "0000", branchCode: "000", depositType: "1", accountNumber: "0000002", recipientName: name.value,
+    },
+    amount: 12500n,
+  }],
+}, { lineEnding: "crlf" })
+
+if (output.ok) {
+  const file = parseZenginFile(output.value)
+  if (file.ok) console.log(file.value.trailer.totalAmount) // 12500n
+}
+```
+
+The example uses fictional data and all-zero bank and branch placeholders. Keep identifiers as ASCII digit strings to preserve leading zeros. Amounts are whole-yen `bigint` values. File APIs take and return `Uint8Array` values. In a browser use `new Uint8Array(await file.arrayBuffer())`. In Node.js pass the buffer returned by `readFile`.
+
+Input normalization is explicit and returns a change list. Record and file writers validate incoming values and apply the specified field padding. Diagnostics contain error codes and location metadata and omit raw account numbers, names, and amounts.
+
+## CDN
+
+After npm publication, import the ESM entry in the browser from [unpkg](https://unpkg.com/) or [jsDelivr](https://www.jsdelivr.com/) using a pinned version.
+
+```html
+<script type="module">
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.1.0/dist/index.js"
+
+  const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
+  // { ok: true, byteLength: 6 }
+</script>
+```
+
+The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.1.0/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
+
+## Supported files
+
+The first release handles single-batch bulk transfer files with service code `21` and code flag `0`. The two profiles are based on Chiba Bank and Kiraboshi Bank publications. See the [format specification](SPECIFICATION.md) for field, encoding, and framing details. Acceptance and account existence depend on the receiving bank service.
+
+## Development and demo
+
+Run `npm ci`, `npm run typecheck`, `npm test`, `npm run check:package`, and `npm run build:demo`. The static [demo source](docs/index.html) lives in `docs/`. Serve that directory over HTTP to preview it locally. Once GitHub Pages is enabled, its URL will be `https://fusaihanabi.github.io/ja-zengin-utils/`. Validation, sample file generation, and file parsing run inside the browser.
+
+## Related libraries
+
+These libraries can help build the transfer request form around the file workflow.
+
+| Library | Use it for | Links |
+| --- | --- | --- |
+| `normalize-ja-input` | Normalizing width, spaces, and hyphen variants in general form fields | [GitHub](https://github.com/fusaihanabi/normalize-ja-input) · [Live demo](https://fusaihanabi.github.io/normalize-ja-input/) |
+| `ja-form-validators` | Validating postal codes, phone numbers, and furigana | [GitHub](https://github.com/fusaihanabi/ja-form-validators) · [Live demo](https://fusaihanabi.github.io/ja-form-validators/) |
+| `tiny-ja-date` | Displaying dates in Japanese and computing dates with configurable business-day rules | [GitHub](https://github.com/fusaihanabi/tiny-ja-date) · [Live demo](https://fusaihanabi.github.io/tiny-ja-date/) |
+
+### Related projects in development
+
+- `ja-char-check` checks encoding compatibility and byte counts before exporting files such as CSV.
+- `ja-ime-utils` distinguishes Japanese IME confirmation from form submission.
+- `ja-input-mask` formats input during editing and preserves leading zeros in account numbers.
+- `tiny-ja-money` parses, formats, and allocates whole-yen amounts for payment workflows.
+
+[Fusai Hanabi OSS](https://dl.fusai-hanabi.com/)
+
+MIT licensed. [LICENSE](LICENSE)

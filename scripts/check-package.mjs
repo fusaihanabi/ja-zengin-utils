@@ -1,0 +1,43 @@
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const npmCli = process.env.npm_execpath
+assert.ok(npmCli, "Run npm run check:package")
+const root = fileURLToPath(new URL("../", import.meta.url))
+const typescript = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url))
+const temporary = mkdtempSync(join(tmpdir(), "ja-zengin-utils-"))
+
+function run(args, cwd) {
+  const result = spawnSync(process.execPath, args, { cwd, encoding: "utf8" })
+  assert.equal(result.status, 0, result.error?.message || result.stderr || result.stdout)
+  return result.stdout
+}
+
+try {
+  const [pack] = JSON.parse(run([npmCli, "pack", "--json", "--ignore-scripts", "--pack-destination", temporary], root))
+  const paths = pack.files.map(file => file.path)
+  const required = ["dist/index.js", "dist/index.d.ts", "README.md", "README.en.md", "API.md", "SPECIFICATION.md", "CHANGELOG.md", "LICENSE"]
+  for (const path of required) assert.ok(paths.includes(path), `Archive missing ${path}`)
+  const rootFiles = new Set([...required, "package.json"])
+  assert.ok(paths.every(path => rootFiles.has(path) || /^dist\/[a-z]+\.(?:js|d\.ts)$/.test(path)), "Unexpected archive files")
+  assert.deepEqual(pack.bundled, [])
+  writeFileSync(join(temporary, "package.json"), JSON.stringify({ private: true, type: "module" }))
+  run([npmCli, "install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", join(temporary, pack.filename)], temporary)
+  run(["--input-type=module", "-e", [
+    'import assert from "node:assert/strict"',
+    'import { parseZenginRecord, validateZenginKana } from "ja-zengin-utils"',
+    'assert.equal(validateZenginKana("ｶﾞ").byteLength, 2)',
+    'const bytes = new Uint8Array(120).fill(32)',
+    'bytes[0] = 57',
+    'assert.deepEqual(parseZenginRecord(bytes), { ok: true, value: { type: "end" } })',
+  ].join("\n")], temporary)
+  copyFileSync(join(root, "scripts", "package-consumer.mts"), join(temporary, "consumer.mts"))
+  run([typescript, "--strict", "--noEmit", "--module", "NodeNext", "--target", "ES2020", "consumer.mts"], temporary)
+  console.log(`${pack.filename} (${pack.size} bytes, ${paths.length} files): ESM imports and TypeScript declarations verified`)
+} finally {
+  rmSync(temporary, { recursive: true, force: true })
+}

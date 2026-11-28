@@ -1,0 +1,29 @@
+{
+  "name": "ja-zengin-utils",
+  "version": "0.1.0",
+  "description": "Dependency-free TypeScript utilities for Japanese Zengin kana and fixed-width bulk transfers",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": ["dist", "README.en.md", "API.md", "SPECIFICATION.md", "CHANGELOG.md"],
+  "keywords": ["zengin", "japan", "bank-transfer", "kana", "typescript"],
+  "author": "Fusai Hanabi",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "npm run build && node --test",
+    "build:demo": "tsc --declaration false --outDir docs/lib && node scripts/copy-demo-license.mjs",
+    "check:package": "npm run build && node scripts/check-package.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run check:package"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

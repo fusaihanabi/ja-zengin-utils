@@ -1,0 +1,355 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { runInNewContext } from "node:vm"
+import {
+  createZenginFile, createZenginRecord, MAX_TOTAL_AMOUNT, MAX_TRANSFER_AMOUNT, parseZenginFile, parseZenginRecord,
+  normalizeZenginKana, summarizeZenginFile, validateBankAccount, validateZenginFile, ZENGIN_RECORD_LENGTH, zenginRecordLayouts,
+} from "../dist/index.js"
+import { sampleTransfer } from "../docs/sample.mjs"
+
+const { header, records } = sampleTransfer
+const [first, second] = records
+const kiraboshi = { profile: "kiraboshi-business-net" }
+const ascii = value => Buffer.from(value, "ascii")
+const bytesFrom = (...parts) => Uint8Array.from(Buffer.concat(parts.map(part => typeof part === "string" ? ascii(part) : part)))
+function ok(result) {
+  assert.equal(result.ok, true, JSON.stringify(result.issues))
+  return result.value
+}
+function issues(result) {
+  assert.equal(result.ok, false)
+  return result.issues
+}
+function updated(record, offset, value) {
+  const next = record.slice()
+  next.set(typeof value === "string" ? ascii(value) : value, offset)
+  return next
+}
+
+// Independently assembled from the published field widths and single-byte byte chart.
+const headerBytes = bytesFrom("12100000000021", Buffer.from("b629c3ded3b9b2d8", "hex"),
+  " ".repeat(32), "04250000", " ".repeat(15), "000", " ".repeat(15), "10000001", " ".repeat(17))
+const detailBytes = bytesFrom("20000", " ".repeat(15), "000", " ".repeat(15), "000010000002",
+  Buffer.from("c3ded320b6c5", "hex"), " ".repeat(24), "00000125000",
+  "DEMO000001", " ".repeat(10), "7", " ".repeat(8))
+const secondBytes = bytesFrom("20000", " ".repeat(15), "000", " ".repeat(15), "000020000003",
+  Buffer.from("cadfb2dbc2c420bbddccdfd9", "hex"), " ".repeat(18), "00000048000",
+  "TEST/002", " ".repeat(12), "7Y", " ".repeat(7))
+const trailerBytes = bytesFrom("8000002000000017300", " ".repeat(101))
+const endBytes = bytesFrom("9", " ".repeat(119))
+const golden = bytesFrom(headerBytes, detailBytes, secondBytes, trailerBytes, endBytes)
+
+test("fixed-width golden file has exact wire bytes and round-trips metadata and leading zeros", () => {
+  for (const bytes of [headerBytes, detailBytes, secondBytes, trailerBytes, endBytes]) assert.equal(bytes.length, 120)
+  assert.deepEqual(ok(createZenginFile(sampleTransfer)), golden)
+  const parsed = ok(parseZenginFile(golden))
+  assert.deepEqual(parsed.header, header)
+  assert.deepEqual(parsed.records, records.map(record => ({ ...record, transferClassification: "7" })))
+  assert.deepEqual(parsed.trailer, { type: "trailer", count: 2, totalAmount: 17300n })
+  assert.deepEqual(parsed.framing, { lineEnding: "none", finalNewline: false, eof: false })
+  assert.deepEqual(ok(createZenginFile(parsed, parsed.framing)), golden)
+  assert.deepEqual(ok(summarizeZenginFile(parsed)), { count: 2, totalAmount: 17300n })
+  assert.deepEqual(validateZenginFile(golden), { ok: true, value: undefined })
+})
+
+test("single-record I/O handles every record type and rejects wrong lengths", () => {
+  for (const record of [headerBytes, detailBytes, trailerBytes, endBytes]) {
+    const parsed = ok(parseZenginRecord(record))
+    assert.deepEqual(ok(createZenginRecord(parsed)), record)
+  }
+  for (const bytes of [endBytes.subarray(1), bytesFrom(endBytes, " ")]) {
+    assert.deepEqual(issues(parseZenginRecord(bytes)), [
+      { code: "invalid_length", recordNumber: 1, byteOffset: 0, expected: 120, actual: bytes.length },
+    ])
+  }
+  assert.equal(ZENGIN_RECORD_LENGTH, 120)
+  assert.equal(zenginRecordLayouts.data.recipientName.offset, 50)
+})
+
+test("name and code fields at their maximum widths stop at their published byte boundaries", () => {
+  const bankName = "ｶﾞ".repeat(7) + "A"
+  const branchName = "ﾊﾟ".repeat(7) + "B"
+  const payerName = "ﾃﾞ".repeat(20)
+  const recipientName = "ﾌﾟ".repeat(15)
+  const originator = { ...header.originator, bankCode: "0123", branchCode: "045", accountNumber: "0006789" }
+  const head = ok(createZenginRecord({ ...header, payerName, originator, bankName, branchName }))
+  assert.deepEqual(head.subarray(14, 54), bytesFrom(Buffer.from("c3de".repeat(20), "hex")))
+  assert.deepEqual(head.subarray(54, 62), bytesFrom("04250123"))
+  assert.deepEqual(head.subarray(62, 77), bytesFrom(Buffer.from("b6de".repeat(7), "hex"), "A"))
+  assert.deepEqual(head.subarray(77, 80), bytesFrom("045"))
+  assert.deepEqual(head.subarray(80, 95), bytesFrom(Buffer.from("cadf".repeat(7), "hex"), "B"))
+  assert.deepEqual(head.subarray(95, 104), bytesFrom("10006789 "))
+  const detail = ok(createZenginRecord({
+    ...first, bankName, branchName, recipient: { ...first.recipient, recipientName },
+    reference: { type: "customer", code1: "1234567890", code2: "ABCDEFGHIJ" },
+  }))
+  assert.deepEqual(detail.subarray(50, 80), bytesFrom(Buffer.from("ccdf".repeat(15), "hex")))
+  assert.deepEqual(detail.subarray(80, 113), bytesFrom("000001250001234567890ABCDEFGHIJ7 "))
+  assert.deepEqual(detail.subarray(113, 120), bytesFrom(" ".repeat(7)))
+  assert.deepEqual(ok(createZenginRecord(ok(parseZenginRecord(head)))), head)
+  assert.deepEqual(ok(createZenginRecord(ok(parseZenginRecord(detail)))), detail)
+})
+
+test("numeric and reserved padding are checked at the first offending byte", () => {
+  for (const [record, offset, value, field] of [
+    [headerBytes, 5, " ", "payerCode"], [detailBytes, 46, " ", "accountNumber"],
+    [detailBytes, 38, "1", "clearingHouseCode"], [detailBytes, 90, "2", "newCode"],
+    [trailerBytes, 21, "X", "reserved"], [endBytes, 119, "0", "reserved"],
+  ]) {
+    const [issue] = issues(parseZenginRecord(updated(record, offset, value)))
+    assert.equal(issue.code, "invalid_padding")
+    assert.equal(issue.field, field)
+    assert.equal(issue.byteOffset, offset)
+  }
+  assert.equal(issues(parseZenginRecord(updated(detailBytes, 50, " "))).some(issue => issue.code === "invalid_padding"), true)
+  assert.equal(issues(parseZenginRecord(updated(detailBytes, 50, " ".repeat(30))))[0].code, "required_field")
+  assert.equal(issues(parseZenginRecord(updated(detailBytes, 45, "X")))[0].field, "accountNumber")
+})
+
+test("transfer type, deposit type, calendar and account format errors are distinct", () => {
+  assert.equal(issues(parseZenginRecord(updated(headerBytes, 1, "11")))[0].code, "unsupported_transfer_type")
+  assert.equal(issues(parseZenginRecord(updated(headerBytes, 0, "5")))[0].code, "invalid_record_type")
+  assert.equal(issues(parseZenginRecord(updated(detailBytes, 42, "8")))[0].code, "invalid_deposit_type")
+  assert.equal(issues(createZenginRecord({ ...header, transferDate: "0230" }))[0].code, "invalid_date")
+  assert.equal(createZenginRecord({ ...header, transferDate: "0229" }).ok, true)
+  assert.equal(issues(createZenginRecord({ ...first, recipient: { ...first.recipient, accountNumber: 2 } }))[0].field, "accountNumber")
+  assert.equal(issues(createZenginRecord({ ...first, recipient: { ...first.recipient, accountNumber: "00000002" } }))[0].code, "field_overflow")
+})
+
+test("UTF-8, UTF-16 BOM, EBCDIC and double-byte Shift_JIS are rejected", () => {
+  for (const prefix of [[0xef, 0xbb, 0xbf], [0xff, 0xfe], [0xfe, 0xff], [0, 0, 0xfe, 0xff]]) {
+    assert.equal(issues(parseZenginFile(bytesFrom(Uint8Array.from(prefix), golden)))[0].code, "unsupported_encoding")
+  }
+  assert.equal(issues(parseZenginRecord(updated(headerBytes, 3, "1")))[0].code, "unsupported_encoding")
+  assert.equal(issues(parseZenginRecord(updated(headerBytes, 0, Uint8Array.of(0xf1))))[0].code, "unsupported_encoding")
+  for (const bad of [Buffer.from("ﾃﾞ", "utf8"), Uint8Array.of(0x83, 0x65)]) {
+    const [issue] = issues(parseZenginFile(updated(golden, 170, bad)))
+    assert.deepEqual([issue.code, issue.recordNumber, issue.recordType, issue.field, issue.byteOffset],
+      ["unsupported_encoding", 2, "data", "recipientName", 170])
+  }
+})
+
+test("JIS names and EDI distinguish the yen byte, kana marks and ambiguous source encodings", () => {
+  const candidate = normalizeZenginKana("￥ｶﾞﾊﾟ", { profile: "edi" })
+  assert.equal(candidate.value, "\\ｶﾞﾊﾟ")
+  const bytes = ok(createZenginRecord({ ...second, reference: { type: "edi", information: candidate.value } }))
+  assert.deepEqual([...bytes.subarray(91, 96)], [0x5c, 0xb6, 0xde, 0xca, 0xdf])
+  assert.equal(ok(parseZenginRecord(bytes)).reference.information, candidate.value)
+  assert.equal(issues(parseZenginRecord(updated(detailBytes, 50, [0x5c])))[0].code, "invalid_character")
+  const ambiguous = Buffer.from("µ", "utf8")
+  assert.deepEqual([...ambiguous], [0xc2, 0xb5])
+  const record = ok(parseZenginRecord(updated(detailBytes, 50, ambiguous)))
+  assert.ok(record.recipient.recipientName.startsWith("ﾂｵ"))
+})
+
+test("binary entry points accept byte views and reject text and non-byte containers", () => {
+  const padded = bytesFrom("**", golden, "**")
+  assert.equal(parseZenginFile(padded.subarray(2, -2)).ok, true)
+  assert.equal(parseZenginFile(Buffer.from(golden)).ok, true)
+  const otherRealm = runInNewContext("new Uint8Array(bytes)", { bytes: endBytes })
+  assert.equal(parseZenginRecord(otherRealm).ok, true)
+  const wide = new Uint16Array(endBytes)
+  Object.defineProperty(wide, Symbol.toStringTag, { value: "Uint8Array" })
+  for (const input of [Buffer.from(endBytes).toString("ascii"), Array.from(endBytes), wide, endBytes.buffer, null]) {
+    assert.equal(issues(parseZenginRecord(input))[0].code, "invalid_format")
+    assert.equal(issues(parseZenginFile(input))[0].code, "invalid_format")
+  }
+  assert.equal(issues(parseZenginFile(golden, { profile: null }))[0].code, "invalid_option")
+})
+
+test("record diagnostics contain field metadata without the original financial values", () => {
+  const bad = { ...first, recipient: { ...first.recipient, accountNumber: "006-777", recipientName: "秘密名義" } }
+  const result = issues(createZenginFile({ header, records: [bad] }, { lineEnding: "crlf" }))
+  assert.equal(result[0].recordNumber, 2)
+  assert.equal(result[0].byteOffset, 168)
+  assert.doesNotMatch(JSON.stringify(result), /006-777|秘密名義|秘密/)
+})
+
+test("amount and count use positive bigint detail amounts and enforce wire widths", () => {
+  assert.equal(ok(parseZenginRecord(ok(createZenginRecord({ ...first, amount: MAX_TRANSFER_AMOUNT })))).amount, MAX_TRANSFER_AMOUNT)
+  for (const amount of [0n, -1n, 1, 1.5, "1"]) assert.equal(issues(createZenginRecord({ ...first, amount }))[0].code, "invalid_amount")
+  assert.equal(issues(parseZenginRecord(updated(detailBytes, 80, "0000000000")))[0].code, "invalid_amount")
+  assert.equal(issues(createZenginRecord({ ...first, amount: MAX_TRANSFER_AMOUNT + 1n }))[0].code, "field_overflow")
+  assert.equal(createZenginRecord({ type: "trailer", count: 999999, totalAmount: MAX_TOTAL_AMOUNT }).ok, true)
+  assert.equal(issues(createZenginRecord({ type: "trailer", count: 1000000, totalAmount: MAX_TOTAL_AMOUNT }))[0].field, "count")
+  assert.equal(issues(createZenginRecord({ type: "trailer", count: 1, totalAmount: MAX_TOTAL_AMOUNT + 1n }))[0].field, "totalAmount")
+})
+
+test("file generation detects a total beyond the trailer width while summaries stay exact", () => {
+  const records = Array.from({ length: 101 }, () => ({ ...first, amount: MAX_TRANSFER_AMOUNT }))
+  assert.equal(ok(summarizeZenginFile({ records })).totalAmount, 101n * MAX_TRANSFER_AMOUNT)
+  const [issue] = issues(createZenginFile({ header, records }))
+  assert.deepEqual([issue.code, issue.field, issue.recordNumber, issue.byteOffset], ["field_overflow", "totalAmount", 103, 12247])
+  assert.equal(issues(summarizeZenginFile({ records: [{ ...first, amount: -1n }] }))[0].code, "invalid_amount")
+})
+
+test("text overflow and noncanonical input are rejected before writing any bytes", () => {
+  assert.equal(createZenginRecord({ ...first, recipient: { ...first.recipient, recipientName: "ﾃﾞ".repeat(15) } }).ok, true)
+  for (const [name, code] of [["ﾃﾞ".repeat(15) + "A", "field_overflow"], [" デモ", "invalid_character"], ["ﾃﾞﾓ ", "invalid_padding"]]) {
+    assert.equal(issues(createZenginRecord({ ...first, recipient: { ...first.recipient, recipientName: name } }))[0].code, code)
+  }
+  assert.equal(issues(createZenginRecord({ ...header, payerName: "ｱ".repeat(41) }))[0].field, "payerName")
+})
+
+test("omitted optional fields default while explicit null values fail validation", () => {
+  const invalidRecords = [
+    [{ ...header, bankName: null }, "bankName"],
+    [{ ...header, branchName: null }, "branchName"],
+    [{ ...first, bankName: null }, "bankName"],
+    [{ ...first, transferClassification: null }, "transferClassification"],
+    [{ ...first, reference: { type: "customer", code1: null } }, "customerCode1"],
+  ]
+  for (const [record, field] of invalidRecords) {
+    assert.deepEqual(issues(createZenginRecord(record)).map(issue => [issue.code, issue.field]), [["invalid_format", field]])
+  }
+  assert.equal(issues(createZenginFile({ header, records: null }))[0].field, "records")
+  assert.equal(issues(summarizeZenginFile({ records: null }))[0].field, "records")
+})
+
+test("EDI and customer references share bytes with a checked discriminator", () => {
+  assert.equal(ok(parseZenginRecord(detailBytes)).reference.code1, "DEMO000001")
+  assert.equal(ok(parseZenginRecord(secondBytes)).reference.information, "TEST/002")
+  assert.equal(issues(parseZenginRecord(updated(secondBytes, 112, "N")))[0].code, "invalid_reference")
+  assert.equal(issues(createZenginRecord({ ...second, reference: { type: "edi", information: "A,B" } }))[0].code, "invalid_character")
+  assert.equal(issues(createZenginRecord({ ...second, reference: { type: "edi", information: "TEST", code1: "DEMO" } }))[0].code, "invalid_reference")
+  const withSymbols = { ...second, reference: { type: "edi", information: " TEST/｢A｣\\B" } }
+  const bytes = ok(createZenginRecord(withSymbols))
+  assert.equal(bytes[100], 0x5c)
+  assert.equal(ok(parseZenginRecord(bytes)).reference.information, withSymbols.reference.information)
+})
+
+test("every EDI character round-trips against the platform Shift_JIS decoder", async () => {
+  const { zenginKanaProfiles } = await import("../dist/index.js")
+  const decoder = new TextDecoder("shift_jis", { fatal: true })
+  for (const character of zenginKanaProfiles.edi) {
+    const information = character + "X"
+    const bytes = ok(createZenginRecord({ ...second, reference: { type: "edi", information } }))
+    assert.equal(decoder.decode(bytes.subarray(91, 93)), information)
+    assert.equal(ok(parseZenginRecord(bytes)).reference.information, information)
+  }
+})
+
+test("file structure checks missing sections, order, and duplicate structural records", () => {
+  for (const [parts, code] of [
+    [[], "missing_record"], [[headerBytes], "missing_record"], [[headerBytes, detailBytes], "missing_record"],
+    [[headerBytes, detailBytes, trailerBytes], "missing_record"], [[headerBytes, trailerBytes, endBytes], "record_order"],
+    [[detailBytes, headerBytes, trailerBytes, endBytes], "record_order"],
+    [[headerBytes, headerBytes, detailBytes, trailerBytes, endBytes], "duplicate_record"],
+    [[headerBytes, detailBytes, trailerBytes, trailerBytes, endBytes], "duplicate_record"],
+    [[golden, endBytes], "duplicate_record"],
+  ]) assert.equal(issues(parseZenginFile(bytesFrom(...parts)))[0].code, code)
+  assert.equal(issues(createZenginFile({ header, records: [] }))[0].code, "missing_record")
+  assert.equal(issues(createZenginFile({ header, records: Array(1000000) }))[0].code, "field_overflow")
+  assert.equal(issues(parseZenginFile(golden.subarray(0, -1)))[0].code, "invalid_length")
+})
+
+test("trailer count and amount mismatches are independently reported", () => {
+  const wrong = updated(golden, 361, "000003000000017301")
+  assert.deepEqual(issues(validateZenginFile(wrong)).map(({ code, byteOffset }) => [code, byteOffset]),
+    [["count_mismatch", 361], ["amount_mismatch", 367]])
+  assert.equal(issues(validateZenginFile(updated(golden, 361, "000003")))[0].code, "count_mismatch")
+  assert.equal(issues(validateZenginFile(updated(golden, 367, "000000017301")))[0].code, "amount_mismatch")
+})
+
+test("framing variants round-trip with explicit final newline and EOF policies", () => {
+  const endings = { none: [], crlf: [13, 10], cr: [13], lf: [10] }
+  for (const [lineEnding, separator] of Object.entries(endings)) {
+    for (const finalNewline of lineEnding === "none" ? [false] : [false, true]) {
+      for (const eof of [false, true]) {
+        const options = { ...kiraboshi, lineEnding, finalNewline, eof }
+        const bytes = ok(createZenginFile(sampleTransfer, options))
+        assert.deepEqual([...bytes.subarray(120, 120 + separator.length)], separator)
+        const parsed = ok(parseZenginFile(bytes, {
+          ...kiraboshi, finalNewline: finalNewline ? "require" : "forbid", eof: eof ? "require" : "forbid",
+        }))
+        assert.deepEqual(parsed.framing, { lineEnding, finalNewline, eof })
+        assert.deepEqual(ok(createZenginFile(parsed, { ...kiraboshi, ...parsed.framing })), bytes)
+      }
+    }
+  }
+})
+
+test("Kiraboshi auto parsing preserves mixed separators and a distinct end-record newline", () => {
+  const options = {
+    ...kiraboshi, lineEnding: "mixed", recordSeparators: ["none", "crlf", "lf", "cr"],
+    finalNewline: true, finalLineEnding: "lf", eof: true,
+  }
+  const bytes = ok(createZenginFile(sampleTransfer, options))
+  const decoded = ok(parseZenginFile(bytes, kiraboshi))
+  const { profile, ...framing } = options
+  assert.deepEqual(decoded.framing, framing)
+  assert.deepEqual(ok(createZenginFile(decoded, { profile, ...decoded.framing })), bytes)
+  assert.equal(issues(parseZenginFile(bytes, { profile, lineEnding: "none" }))[0].code, "invalid_line_ending")
+  assert.equal(issues(createZenginFile(sampleTransfer, { ...options, recordSeparators: [] }))[0].field, "recordSeparators")
+  assert.equal(issues(createZenginFile(sampleTransfer, { ...options, profile: "chiba-web-eb" }))[0].field, "lineEnding")
+  const noInterRecordNewline = ok(createZenginFile(sampleTransfer, { profile, finalNewline: true, finalLineEnding: "cr" }))
+  assert.deepEqual(ok(parseZenginFile(noInterRecordNewline, { profile })).framing,
+    { lineEnding: "none", finalNewline: true, finalLineEnding: "cr", eof: false })
+})
+
+test("unexpected, unsupported, interior and extra separators and EOF markers are rejected", () => {
+  const crlf = ok(createZenginFile(sampleTransfer, { lineEnding: "crlf", finalNewline: true }))
+  assert.equal(parseZenginFile(crlf, { lineEnding: "crlf", finalNewline: "require" }).ok, true)
+  assert.equal(issues(parseZenginFile(crlf, { finalNewline: "forbid" }))[0].code, "invalid_line_ending")
+  assert.equal(issues(parseZenginFile(bytesFrom(crlf.subarray(0, 242), "\n", crlf.subarray(244)), { ...kiraboshi, lineEnding: "crlf" }))[0].code, "invalid_line_ending")
+  assert.equal(issues(parseZenginFile(updated(golden, 25, "\n")))[0].code, "invalid_length")
+  assert.equal(issues(parseZenginFile(bytesFrom(golden, Uint8Array.of(0x1a))))[0].code, "invalid_eof")
+  assert.equal(issues(parseZenginFile(bytesFrom(golden, " "), kiraboshi))[0].code, "trailing_data")
+  assert.equal(issues(parseZenginFile(bytesFrom(golden, Uint8Array.of(0x1a, 0x1a)), kiraboshi))[0].code, "invalid_eof")
+  assert.equal(issues(parseZenginFile(bytesFrom(headerBytes, Uint8Array.of(0x1a), golden.subarray(120)), kiraboshi))[0].code, "invalid_eof")
+  assert.equal(issues(parseZenginFile(golden, { ...kiraboshi, eof: "require" }))[0].code, "invalid_eof")
+  assert.equal(issues(createZenginFile(sampleTransfer, { lineEnding: "lf" }))[0].code, "invalid_option")
+  assert.equal(issues(parseZenginFile(bytesFrom(headerBytes, "\n", golden.subarray(120))))[0].code, "invalid_line_ending")
+})
+
+test("profiles control payer name requirement and recipient codes and symbols", () => {
+  const headerWithoutPayer = { ...header, payerName: "" }
+  assert.equal(issues(createZenginRecord(headerWithoutPayer))[0].code, "required_field")
+  assert.equal(createZenginRecord(headerWithoutPayer, kiraboshi).ok, true)
+  const detail = { ...first, recipient: { ...first.recipient, depositType: "9", recipientName: "ｶ/A" } }
+  const bytes = ok(createZenginRecord(detail, kiraboshi))
+  assert.equal(ok(parseZenginRecord(bytes, kiraboshi)).transferClassification, "0")
+  assert.equal(ok(parseZenginRecord(updated(bytes, 111, "7"), kiraboshi)).transferClassification, "7")
+  assert.equal(issues(parseZenginRecord(bytes))[0].code, "invalid_deposit_type")
+  assert.equal(issues(parseZenginFile(golden, { profile: "unknown" }))[0].code, "invalid_option")
+})
+
+test("Kiraboshi preserves leading space in C names and applies trailing space padding", () => {
+  const payerName = " ﾃﾞﾓ"
+  const recipientName = " ﾊﾟｲﾛﾂﾄ"
+  const bankName = " ﾃﾞﾓ"
+  const detail = {
+    ...first, bankName, recipient: { ...first.recipient, recipientName },
+    reference: { type: "customer", code1: " Dｱ8" },
+  }
+  const fileBytes = ok(createZenginFile({ header: { ...header, payerName }, records: [detail] }, kiraboshi))
+  const parsed = ok(parseZenginFile(fileBytes, kiraboshi))
+  assert.equal(fileBytes[14], 0x20)
+  assert.equal(fileBytes[170], 0x20)
+  assert.deepEqual([...fileBytes.subarray(211, 216)], [0x20, 0x44, 0xb1, 0x38, 0x20])
+  assert.equal(parsed.header.payerName, payerName)
+  assert.equal(parsed.records[0].recipient.recipientName, recipientName)
+  assert.equal(parsed.records[0].bankName, bankName)
+  assert.deepEqual(ok(createZenginFile(parsed, { ...kiraboshi, ...parsed.framing })), fileBytes)
+  assert.equal(validateBankAccount(detail.recipient, kiraboshi).ok, true)
+  assert.equal(issues(validateBankAccount(detail.recipient))[0].code, "invalid_padding")
+  assert.equal(issues(validateBankAccount({ ...detail.recipient, recipientName: recipientName + " " }, kiraboshi))[0].code,
+    "invalid_padding")
+  assert.equal(issues(createZenginRecord({ ...detail, recipient: { ...detail.recipient, recipientName: "   " } }, kiraboshi))
+    .find(issue => issue.field === "recipientName").code, "required_field")
+})
+
+test("file diagnostics identify the end boundary and the unmet newline rule", () => {
+  const missing = issues(parseZenginFile(golden, { ...kiraboshi, finalNewline: "require" }))[0]
+  assert.deepEqual(missing, {
+    code: "invalid_line_ending", expected: "final newline", actual: "none", recordType: "end", recordNumber: 5, byteOffset: 600,
+  })
+  const framed = ok(createZenginFile(sampleTransfer, { lineEnding: "crlf", finalNewline: true }))
+  const forbidden = issues(parseZenginFile(framed, { finalNewline: "forbid" }))[0]
+  assert.deepEqual(forbidden, {
+    code: "invalid_line_ending", expected: "none", actual: "crlf", recordType: "end", recordNumber: 5, byteOffset: 608,
+  })
+  const shifted = bytesFrom("**", updated(framed, 201, "\n"), "**").subarray(2, -2)
+  const interior = issues(parseZenginFile(shifted))[0]
+  assert.deepEqual([interior.code, interior.recordType, interior.recordNumber, interior.byteOffset], ["invalid_length", "data", 2, 201])
+})

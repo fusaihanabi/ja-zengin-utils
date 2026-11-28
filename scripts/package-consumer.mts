@@ -1,0 +1,13 @@
+import { createZenginFile, parseZenginFile, validateZenginKana } from "ja-zengin-utils"
+import type { ZenginDataRecord, ZenginFileData, ZenginIssue, ZenginResult } from "ja-zengin-utils"
+
+function check(data: ZenginFileData): bigint | readonly ZenginIssue[] {
+  const encoded: ZenginResult<Uint8Array> = createZenginFile(data)
+  if (!encoded.ok) return encoded.issues
+  const decoded = parseZenginFile(encoded.value)
+  if (!decoded.ok) return decoded.issues
+  const details: readonly ZenginDataRecord[] = decoded.value.records
+  return details.reduce((sum, detail) => sum + detail.amount, 0n)
+}
+
+export { check, validateZenginKana }

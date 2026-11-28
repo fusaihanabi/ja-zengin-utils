@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="description" content="全銀カナの検証と、総合振込の120バイト固定長ファイルの生成・解析をブラウザ内で試せるTypeScriptライブラリ。">
+  <title>ja-zengin-utils | 全銀カナと総合振込ファイル</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body id="top">
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span> ja-zengin-utils</a>
+      <nav class="site-nav" aria-label="ページ内ナビゲーション">
+        <a href="#demo">デモ</a>
+        <a href="#install">インストール</a>
+        <a href="#api">API</a>
+        <a href="#cdn">CDN</a>
+        <a href="#related">関連ライブラリ</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="shell hero-inner">
+        <div>
+          <h1 id="hero-title">全銀カナと<br class="hero-break">総合振込ファイルを扱う</h1>
+          <p>全銀カナを検証・正規化し、120バイト固定長の振込ファイルを生成・解析する、実行時依存ゼロの TypeScript ライブラリです。</p>
+          <div class="actions hero-actions">
+            <a class="button-link primary" href="#demo">デモを試す</a>
+            <a class="button-link" href="#install">導入方法</a>
+          </div>
+        </div>
+        <pre class="code-block" tabindex="0" aria-label="全銀カナ検証のTypeScript例"><code><span class="code-keyword">import</span> { validateZenginKana }
+  <span class="code-keyword">from</span> <span class="code-string">"ja-zengin-utils"</span>
+
+validateZenginKana(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>, { maxBytes: 30 })
+<span class="code-comment">// { ok: true, byteLength: 6 }</span></code></pre>
+      </div>
+    </section>
+
+    <section id="demo" class="shell page-section" aria-labelledby="demo-title">
+      <div class="intro">
+        <div>
+          <h2 id="demo-title" class="section-title">ライブデモ</h2>
+          <p>全銀カナの入力やファイルの処理は、ブラウザ内で完結します。</p>
+        </div>
+        <div class="profile">
+          <label for="profile">仕様プロファイル</label>
+          <select id="profile">
+            <option value="chiba-web-eb">千葉銀行 Web-EB</option>
+            <option value="kiraboshi-business-net">きらぼしビジネスネット</option>
+          </select>
+        </div>
+      </div>
+      <noscript>このデモには JavaScript が必要です。</noscript>
+      <div class="workspace">
+        <section class="card kana-card" aria-labelledby="kana-title">
+          <h3 id="kana-title">全銀カナを検証</h3>
+          <label for="kana">受取人名（最大30バイト）</label>
+          <textarea id="kana" rows="3" spellcheck="false" autocomplete="off">ﾃﾞﾓ ｶﾅ</textarea>
+          <p id="kana-status" class="status" role="status"></p>
+          <button id="normalize" class="secondary" type="button">正規化候補を表示</button>
+          <div id="kana-preview" class="kana-preview" aria-live="polite" hidden>
+            <h4>正規化候補</h4>
+            <output id="kana-output"></output>
+            <p id="kana-preview-status" class="status"></p>
+            <ul id="kana-changes" class="changes"></ul>
+          </div>
+        </section>
+        <div class="file-tools">
+          <section class="card" aria-labelledby="generate-title">
+            <h3 id="generate-title">架空の振込ファイルを生成</h3>
+            <p class="card-description">架空の2件、合計17,300円のサンプルです。</p>
+            <div class="generation-options">
+              <div>
+                <label for="line-ending">レコード間の改行</label>
+                <select id="line-ending"></select>
+              </div>
+              <label id="eof-option" class="check" hidden><input id="eof" type="checkbox"> EOFを付加</label>
+            </div>
+            <div class="actions">
+              <button id="generate" type="button">サンプルを生成</button>
+              <a id="download" class="button-link" download="fictional-zengin.dat" hidden>ファイルを保存</a>
+            </div>
+            <p id="generate-status" class="status" role="status"></p>
+          </section>
+          <section class="card" aria-labelledby="parse-title">
+            <h3 id="parse-title">ローカルファイルを解析</h3>
+            <p class="card-description" id="file-help">振込ファイルは端末内で読み取ります。</p>
+            <label for="file">総合振込の固定長ファイル</label>
+            <input id="file" type="file" aria-describedby="file-help">
+            <div class="actions">
+              <button id="parse" type="button" disabled>選択ファイルを解析</button>
+            </div>
+            <p id="parse-status" class="status" role="status"></p>
+            <dl id="parse-result" class="summary" hidden>
+              <div><dt>振込件数</dt><dd id="parsed-count"></dd></div>
+              <div><dt>合計金額</dt><dd id="parsed-amount"></dd></div>
+              <div><dt>改行</dt><dd id="parsed-ending"></dd></div>
+              <div><dt>ファイル末尾</dt><dd id="parsed-eof"></dd></div>
+            </dl>
+            <ul id="parse-errors" class="errors" hidden></ul>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="shell page-section guide-section" aria-labelledby="install-title">
+      <h2 id="install-title" class="section-title">インストール</h2>
+      <p class="section-description">npm 公開後に、Node.js やバンドラーを使う TypeScript／JavaScript プロジェクトに導入できます。</p>
+      <div class="copy-row">
+        <pre class="code-block" tabindex="0"><code id="npm-command">npm install ja-zengin-utils</code></pre>
+        <button class="secondary" type="button" data-copy="npm-command" aria-label="npmコマンドをコピー" hidden>コピー</button>
+      </div>
+      <p class="status" role="status" data-copy-status></p>
+      <p class="guide-note">手元のソースから試す場合は <code>npm ci</code> と <code>npm run build</code> を実行し、生成された <code>dist/index.js</code> を読み込みます。</p>
+    </section>
+
+    <section id="api" class="shell page-section guide-section" aria-labelledby="api-title">
+      <h2 id="api-title" class="section-title">API</h2>
+      <p class="section-description">総合振込（種別 <code>21</code>、単バイトJIS）のAPIです。千葉銀行 Web-EB またはきらぼしビジネスネットの仕様プロファイルを指定できます。</p>
+      <dl class="api-grid">
+        <div class="card">
+          <dt><code>validateZenginKana</code> <code>normalizeZenginKana</code></dt>
+          <dd>使用できる文字とバイト数を確認します。正規化を呼ぶと変換候補と差分が得られます。</dd>
+        </div>
+        <div class="card">
+          <dt><code>validateBankAccount</code> <code>formatAccountNumber</code></dt>
+          <dd>銀行・支店・口座番号と名義の形式を確認します。口座番号は文字列のまま扱います。</dd>
+        </div>
+        <div class="card">
+          <dt><code>createZenginRecord</code> <code>parseZenginRecord</code></dt>
+          <dd>ヘッダー、明細、トレーラー、エンドを120バイトのレコード単位で扱います。</dd>
+        </div>
+        <div class="card">
+          <dt><code>createZenginFile</code> <code>parseZenginFile</code> <code>validateZenginFile</code></dt>
+          <dd><code>Uint8Array</code> を入出力に使い、レコードの順序、件数、合計金額を検証します。円額は <code>bigint</code> です。</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section id="cdn" class="shell page-section guide-section" aria-labelledby="cdn-title">
+      <h2 id="cdn-title" class="section-title">CDN</h2>
+      <p class="section-description">npm 公開後は、公開版のバージョンをURLに指定して、ブラウザから ESM を読み込めます。このページのデモは同梱のモジュールで動きます。</p>
+      <div class="cdn-grid">
+        <div>
+          <h3>unpkg</h3>
+          <div class="copy-row">
+            <pre class="code-block" tabindex="0"><code id="unpkg-url">https://unpkg.com/ja-zengin-utils@0.1.0/dist/index.js</code></pre>
+            <button class="secondary" type="button" data-copy="unpkg-url" aria-label="unpkgのURLをコピー" hidden>コピー</button>
+          </div>
+        </div>
+        <div>
+          <h3>jsDelivr</h3>
+          <div class="copy-row">
+            <pre class="code-block" tabindex="0"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.1.0/dist/index.js</code></pre>
+            <button class="secondary" type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
+          </div>
+        </div>
+      </div>
+      <p class="status" role="status" data-copy-status></p>
+      <h3 class="guide-note">HTML で使う例</h3>
+      <pre class="code-block" tabindex="0" aria-label="unpkgでESMを使うHTMLの例"><code>&lt;script type="module"&gt;
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.1.0/dist/index.js"
+
+  const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
+&lt;/script&gt;</code></pre>
+    </section>
+
+    <section id="related" class="shell page-section guide-section" aria-labelledby="related-title">
+      <h2 id="related-title" class="section-title">関連ライブラリ</h2>
+      <p class="section-description">申請フォームの入力や振込指定日の表示には、Fusai Hanabi OSS の関連ライブラリを組み合わせられます。</p>
+      <ul class="related-grid">
+        <li class="card related-card">
+          <h3>normalize-ja-input</h3>
+          <p>全角・半角、空白、ハイフンなど、フォーム入力の表記ゆれを整えます。</p>
+          <div class="related-links">
+            <a href="https://github.com/fusaihanabi/normalize-ja-input" aria-label="normalize-ja-input の GitHub">GitHub</a>
+            <a href="https://fusaihanabi.github.io/normalize-ja-input/" aria-label="normalize-ja-input のライブデモ">ライブデモ</a>
+          </div>
+        </li>
+        <li class="card related-card">
+          <h3>ja-form-validators</h3>
+          <p>郵便番号、電話番号、フリガナなど、申請フォームの入力形式を検証します。</p>
+          <div class="related-links">
+            <a href="https://github.com/fusaihanabi/ja-form-validators" aria-label="ja-form-validators の GitHub">GitHub</a>
+            <a href="https://fusaihanabi.github.io/ja-form-validators/" aria-label="ja-form-validators のライブデモ">ライブデモ</a>
+          </div>
+        </li>
+        <li class="card related-card">
+          <h3>tiny-ja-date</h3>
+          <p>指定日を日本語で表示し、設定した営業日ルールで日付を計算します。</p>
+          <div class="related-links">
+            <a href="https://github.com/fusaihanabi/tiny-ja-date" aria-label="tiny-ja-date の GitHub">GitHub</a>
+            <a href="https://fusaihanabi.github.io/tiny-ja-date/" aria-label="tiny-ja-date のライブデモ">ライブデモ</a>
+          </div>
+        </li>
+      </ul>
+      <h3 class="related-subtitle">開発中の関連プロジェクト</h3>
+      <ul class="related-grid development-grid">
+        <li class="card related-card"><h4>ja-char-check</h4><p>CSVなどの出力前に文字コードとバイト数を確認します。</p></li>
+        <li class="card related-card"><h4>ja-ime-utils</h4><p>IMEの変換確定とフォームの送信操作を区別します。</p></li>
+        <li class="card related-card"><h4>ja-input-mask</h4><p>先頭ゼロを保持しながら、IMEに配慮して口座番号の入力欄を整形します。</p></li>
+        <li class="card related-card"><h4>tiny-ja-money</h4><p>円額の読み取り・表示や、支払額の計算・按分に使えます。</p></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <a href="./license.txt" lang="en">MIT Licensed.</a>
+      <a href="https://dl.fusai-hanabi.com/">dl.fusai-hanabi.com</a>
+      <span lang="en">Built for small Japanese bank transfer utilities.</span>
+    </div>
+  </footer>
+</body>
+</html>
