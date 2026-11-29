@@ -165,12 +165,36 @@ test("record diagnostics contain field metadata without the original financial v
   assert.doesNotMatch(JSON.stringify(result), /006-777|秘密名義|秘密/)
 })
 
-test("text character diagnostics locate the output field on creation and the input byte on parsing", () => {
-  const detail = { ...first, recipient: { ...first.recipient, recipientName: "AB*" } }
-  const [writeIssue] = issues(createZenginFile({ header, records: [detail] }))
+test("text creation and account diagnostics report UTF-16 input indexes", () => {
+  const detail = { ...first, recipient: { ...first.recipient, recipientName: "A😀*" } }
+  const file = { header, records: [detail] }
+  for (const [result, byteOffset] of [
+    [validateBankAccount(detail.recipient), undefined],
+    [createZenginRecord(detail), 50],
+    [createZenginFile(file), 170],
+    [createZenginFile(file, { lineEnding: "crlf" }), 172],
+  ]) {
+    const diagnostics = issues(result)
+    assert.deepEqual(diagnostics.map(issue => [issue.code, issue.field, issue.inputIndex, issue.byteOffset]), [
+      ["invalid_character", "recipientName", 1, byteOffset],
+      ["invalid_character", "recipientName", 3, byteOffset],
+    ])
+    assert.doesNotMatch(JSON.stringify(diagnostics), /😀|\*/u)
+  }
+})
+
+test("input indexes are present for EDI text and omitted on overflow and parsing", () => {
+  const [ediIssue] = issues(createZenginRecord({ ...second, reference: { type: "edi", information: "*AB" } }))
+  assert.deepEqual([ediIssue.code, ediIssue.field, ediIssue.inputIndex, ediIssue.byteOffset], ["invalid_character", "ediInformation", 0, 91])
+
+  const detail = { ...first, recipient: { ...first.recipient, recipientName: "A".repeat(31) } }
+  const [overflow] = issues(createZenginRecord(detail))
+  assert.equal(overflow.code, "field_overflow")
+  assert.equal(Object.hasOwn(overflow, "inputIndex"), false)
+
   const [readIssue] = issues(parseZenginFile(updated(golden, 170, "AB*")))
-  assert.deepEqual([writeIssue.code, writeIssue.field, writeIssue.byteOffset], ["invalid_character", "recipientName", 170])
   assert.deepEqual([readIssue.code, readIssue.field, readIssue.byteOffset], ["invalid_character", "recipientName", 172])
+  assert.equal(Object.hasOwn(readIssue, "inputIndex"), false)
 })
 
 test("amount and count use positive bigint detail amounts and enforce wire widths", () => {

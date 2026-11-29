@@ -32,11 +32,13 @@ try {
   run([npmCli, "install", "--dry-run=false", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", archive], temporary)
   run(["--input-type=module", "-e", [
     'import assert from "node:assert/strict"',
-    'import { parseZenginRecord, validateZenginKana } from "ja-zengin-utils"',
+    'import { parseZenginRecord, validateBankAccount, validateZenginKana } from "ja-zengin-utils"',
     'assert.equal(validateZenginKana("ｶﾞ").byteLength, 2)',
     'const bytes = new Uint8Array(120).fill(32)',
     'bytes[0] = 57',
     'assert.deepEqual(parseZenginRecord(bytes), { ok: true, value: { type: "end" } })',
+    'const account = { bankCode: "0000", branchCode: "000", depositType: "1", accountNumber: "0000001", recipientName: "A*" }',
+    'assert.deepEqual(validateBankAccount(account), { ok: false, issues: [{ code: "invalid_character", expected: "accountName", field: "recipientName", inputIndex: 1 }] })',
   ].join("\n")], temporary)
   copyFileSync(join(root, "scripts", "package-consumer.mts"), join(temporary, "consumer.mts"))
   run([typescript, "--strict", "--noEmit", "--module", "NodeNext", "--target", "ES2020", "consumer.mts"], temporary)

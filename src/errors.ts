@@ -15,6 +15,8 @@ export interface ZenginIssue {
   readonly field?: string
   /** Zero-based offset in the supplied bytes or the prospective output. */
   readonly byteOffset?: number
+  /** Zero-based UTF-16 index of an invalid character in the supplied text field. */
+  readonly inputIndex?: number
   readonly expected?: number | string
   readonly actual?: number | string
 }

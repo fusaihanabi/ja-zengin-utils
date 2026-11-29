@@ -85,7 +85,8 @@ class RecordFields {
     readonly location: RecordLocation,
   ) {}
 
-  issue(field: ZenginFieldLayout, code: ZenginErrorCode, details: Pick<ZenginIssue, "expected" | "actual"> = {}, index = 0): void {
+  issue(field: ZenginFieldLayout, code: ZenginErrorCode,
+    details: Pick<ZenginIssue, "expected" | "actual" | "inputIndex"> = {}, index = 0): void {
     this.issues.push({ ...details, code, recordType: this.type, recordNumber: this.location.recordNumber,
       field: field.name, byteOffset: this.location.byteOffset + field.offset + index })
   }
@@ -154,11 +155,11 @@ class RecordFields {
     }
     const value = this.reading ? raw.replace(/ +$/, "") : raw
     const issues = validateTransferText(value, profile, field.length, allowEmpty, allowLeadingSpace)
-    for (const { code, expected, actual, byteOffset } of issues) {
+    for (const { code, index, ...details } of issues) {
       this.issue(field, code, {
-        ...(expected === undefined ? {} : { expected }),
-        ...(actual === undefined ? {} : { actual }),
-      }, this.reading ? byteOffset : undefined)
+        ...details,
+        ...(!this.reading && code === "invalid_character" && index !== undefined ? { inputIndex: index } : {}),
+      }, this.reading ? index : undefined)
     }
     if (issues.length > 0) return ""
     if (!this.reading) encodeJisText(this.bytes, field.offset, value.padEnd(field.length, " "))

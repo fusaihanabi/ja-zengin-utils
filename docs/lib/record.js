@@ -99,11 +99,11 @@ class RecordFields {
         }
         const value = this.reading ? raw.replace(/ +$/, "") : raw;
         const issues = validateTransferText(value, profile, field.length, allowEmpty, allowLeadingSpace);
-        for (const { code, expected, actual, byteOffset } of issues) {
+        for (const { code, index, ...details } of issues) {
             this.issue(field, code, {
-                ...(expected === undefined ? {} : { expected }),
-                ...(actual === undefined ? {} : { actual }),
-            }, this.reading ? byteOffset : undefined);
+                ...details,
+                ...(!this.reading && code === "invalid_character" && index !== undefined ? { inputIndex: index } : {}),
+            }, this.reading ? index : undefined);
         }
         if (issues.length > 0)
             return "";

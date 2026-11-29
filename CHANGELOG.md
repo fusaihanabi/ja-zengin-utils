@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.2 — Unreleased
+## 0.2.0 — Unreleased
+
+- Added `inputIndex` to invalid-character diagnostics for account validation and record and file creation. It locates each invalid character in the supplied text field using UTF-16 indices.
+
+## 0.1.2
 
 - Fixed Kiraboshi parsing with an explicit inter-record separator and an independent final newline, including files with no inter-record separators.
 - Documented the creation and parsing byte offsets for invalid characters in record text fields.

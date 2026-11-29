@@ -10,4 +10,8 @@ function check(data: ZenginFileData): bigint | readonly ZenginIssue[] {
   return details.reduce((sum, detail) => sum + detail.amount, 0n)
 }
 
-export { check, validateZenginKana }
+function getInputIndex(issue: ZenginIssue): number | undefined {
+  return issue.inputIndex
+}
+
+export { check, getInputIndex, validateZenginKana }
