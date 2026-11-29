@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.1.1 — Unreleased
+## 0.1.2 — Unreleased
+
+- Fixed Kiraboshi parsing with an explicit inter-record separator and an independent final newline, including files with no inter-record separators.
+- Documented the creation and parsing byte offsets for invalid characters in record text fields.
+
+## 0.1.1
 
 - Added GitHub and live-demo links for ja-char-check, ja-ime-utils, ja-input-mask, and tiny-ja-money to both READMEs and the demo.
 - Linked the published GitHub Pages demo and updated the version in the npm CDN examples.

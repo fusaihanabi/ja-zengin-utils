@@ -165,6 +165,14 @@ test("record diagnostics contain field metadata without the original financial v
   assert.doesNotMatch(JSON.stringify(result), /006-777|秘密名義|秘密/)
 })
 
+test("text character diagnostics locate the output field on creation and the input byte on parsing", () => {
+  const detail = { ...first, recipient: { ...first.recipient, recipientName: "AB*" } }
+  const [writeIssue] = issues(createZenginFile({ header, records: [detail] }))
+  const [readIssue] = issues(parseZenginFile(updated(golden, 170, "AB*")))
+  assert.deepEqual([writeIssue.code, writeIssue.field, writeIssue.byteOffset], ["invalid_character", "recipientName", 170])
+  assert.deepEqual([readIssue.code, readIssue.field, readIssue.byteOffset], ["invalid_character", "recipientName", 172])
+})
+
 test("amount and count use positive bigint detail amounts and enforce wire widths", () => {
   assert.equal(ok(parseZenginRecord(ok(createZenginRecord({ ...first, amount: MAX_TRANSFER_AMOUNT })))).amount, MAX_TRANSFER_AMOUNT)
   for (const amount of [0n, -1n, 1, 1.5, "1"]) assert.equal(issues(createZenginRecord({ ...first, amount }))[0].code, "invalid_amount")
@@ -285,6 +293,31 @@ test("Kiraboshi auto parsing preserves mixed separators and a distinct end-recor
   const noInterRecordNewline = ok(createZenginFile(sampleTransfer, { profile, finalNewline: true, finalLineEnding: "cr" }))
   assert.deepEqual(ok(parseZenginFile(noInterRecordNewline, { profile })).framing,
     { lineEnding: "none", finalNewline: true, finalLineEnding: "cr", eof: false })
+})
+
+test("Kiraboshi explicit inter-record separators permit an independent final newline", () => {
+  for (const lineEnding of ["none", "crlf"]) {
+    const bytes = ok(createZenginFile(sampleTransfer, { ...kiraboshi, lineEnding, finalNewline: true, finalLineEnding: "lf" }))
+    const readOptions = { ...kiraboshi, lineEnding }
+    for (const finalNewline of ["allow", "require"]) {
+      const parsed = ok(parseZenginFile(bytes, { ...readOptions, finalNewline }))
+      assert.deepEqual(parsed.framing, { lineEnding, finalNewline: true, finalLineEnding: "lf", eof: false })
+      assert.deepEqual(ok(createZenginFile(parsed, { ...kiraboshi, ...parsed.framing })), bytes)
+    }
+    const [forbidden] = issues(validateZenginFile(bytes, { ...readOptions, finalNewline: "forbid" }))
+    assert.deepEqual([forbidden.code, forbidden.recordType, forbidden.byteOffset], ["invalid_line_ending", "end", bytes.length - 1])
+  }
+
+  const [missing] = issues(parseZenginFile(golden, { ...kiraboshi, lineEnding: "none", finalNewline: "require" }))
+  assert.deepEqual([missing.code, missing.recordType, missing.byteOffset], ["invalid_line_ending", "end", golden.length])
+})
+
+test("Chiba requires a final newline to match the inter-record separator", () => {
+  const bytes = ok(createZenginFile(sampleTransfer, { lineEnding: "crlf" }))
+  const [different] = issues(parseZenginFile(bytesFrom(bytes, "\n"), { lineEnding: "crlf" }))
+  assert.deepEqual([different.code, different.recordType, different.byteOffset], ["invalid_line_ending", "end", bytes.length])
+  assert.equal(issues(parseZenginFile(bytesFrom(golden, "\r\n"), { lineEnding: "none" }))[0].code, "invalid_line_ending")
+  assert.equal(issues(parseZenginFile(golden, { lineEnding: "none", finalNewline: "require" }))[0].code, "invalid_option")
 })
 
 test("unexpected, unsupported, interior and extra separators and EOF markers are rejected", () => {

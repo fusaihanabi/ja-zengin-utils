@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -18,7 +18,10 @@ function run(args, cwd) {
 }
 
 try {
-  const [pack] = JSON.parse(run([npmCli, "pack", "--json", "--ignore-scripts", "--pack-destination", temporary], root))
+  // npm publish --dry-run passes its dry-run setting to the lifecycle scripts.
+  const [pack] = JSON.parse(run([npmCli, "pack", "--dry-run=false", "--json", "--ignore-scripts", "--pack-destination", temporary], root))
+  const archive = join(temporary, pack.filename)
+  assert.equal(statSync(archive, { throwIfNoEntry: false })?.size, pack.size, "npm pack did not write the expected temporary archive")
   const paths = pack.files.map(file => file.path)
   const required = ["dist/index.js", "dist/index.d.ts", "README.md", "README.en.md", "API.md", "SPECIFICATION.md", "CHANGELOG.md", "LICENSE"]
   for (const path of required) assert.ok(paths.includes(path), `Archive missing ${path}`)
@@ -26,7 +29,7 @@ try {
   assert.ok(paths.every(path => rootFiles.has(path) || /^dist\/[a-z]+\.(?:js|d\.ts)$/.test(path)), "Unexpected archive files")
   assert.deepEqual(pack.bundled, [])
   writeFileSync(join(temporary, "package.json"), JSON.stringify({ private: true, type: "module" }))
-  run([npmCli, "install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", join(temporary, pack.filename)], temporary)
+  run([npmCli, "install", "--dry-run=false", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", archive], temporary)
   run(["--input-type=module", "-e", [
     'import assert from "node:assert/strict"',
     'import { parseZenginRecord, validateZenginKana } from "ja-zengin-utils"',

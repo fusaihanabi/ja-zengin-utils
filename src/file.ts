@@ -156,7 +156,7 @@ export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptio
   if (!isByteArray(bytes)) return failure({ code: "invalid_format", expected: "Uint8Array" })
   const { lineEnding: requested = "auto", finalNewline = "allow", eof = "allow" } = options
   if (requested !== "auto" && !profile.lineEndings.includes(requested)) return failure({ code: "invalid_option", field: "lineEnding" })
-  if (!policies.includes(finalNewline) || (requested === "none" && finalNewline === "require")) {
+  if (!policies.includes(finalNewline) || (requested === "none" && finalNewline === "require" && !profile.allowsMixedLineEndings)) {
     return failure({ code: "invalid_option", field: "finalNewline" })
   }
   if (!policies.includes(eof) || (eof === "require" && !profile.allowsEof)) {
@@ -203,9 +203,10 @@ export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptio
         return failure({ ...terminal, code: "invalid_line_ending", expected: finalNewline === "require" ? "final newline" : "none",
           actual: actualEnding })
       }
-      if (!profile.lineEndings.includes(actualEnding) || (actualEnding !== "none" && !allowMixed && actualEnding !== lineEnding)) {
-        return failure({ ...terminal, code: "invalid_line_ending", expected: allowMixed ? profile.lineEndings.join("|") : lineEnding,
-          actual: actualEnding })
+      if (!profile.lineEndings.includes(actualEnding) ||
+        (actualEnding !== "none" && !profile.allowsMixedLineEndings && actualEnding !== lineEnding)) {
+        return failure({ ...terminal, code: "invalid_line_ending",
+          expected: profile.allowsMixedLineEndings ? profile.lineEndings.join("|") : lineEnding, actual: actualEnding })
       }
       byteOffset += separators[actualEnding].length
       const hasEof = bytes[byteOffset] === eofByte
