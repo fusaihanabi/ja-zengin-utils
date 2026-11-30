@@ -1,5 +1,5 @@
 import { createZenginFile, parseZenginFile, validateZenginKana } from "ja-zengin-utils"
-import type { ZenginDataRecord, ZenginFileData, ZenginIssue, ZenginResult } from "ja-zengin-utils"
+import type { ZenginDataRecord, ZenginFileData, ZenginIssue, ZenginKanaIssue, ZenginResult } from "ja-zengin-utils"
 
 function check(data: ZenginFileData): bigint | readonly ZenginIssue[] {
   const encoded: ZenginResult<Uint8Array> = createZenginFile(data)
@@ -14,4 +14,6 @@ function getInputIndex(issue: ZenginIssue): number | undefined {
   return issue.inputIndex
 }
 
-export { check, getInputIndex, validateZenginKana }
+const invalidKanaInput: ZenginKanaIssue = { code: "invalid_format" }
+
+export { check, getInputIndex, invalidKanaInput, validateZenginKana }

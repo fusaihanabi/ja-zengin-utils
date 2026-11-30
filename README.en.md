@@ -45,14 +45,14 @@ After npm publication, import the ESM entry in the browser from [unpkg](https://
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.2.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.3.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.2.0/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
+The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.3.0/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
 
 ## Supported files
 

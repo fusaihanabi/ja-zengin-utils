@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.2.0 — Unreleased
+## 0.3.0 — Unreleased
+
+- Added runtime argument checks to the kana predicate, validator, and normalizer. Invalid options produce an `invalid_option` result before normalization can change the input.
+- Added `invalid_format` to `ZenginKanaIssue` for non-string validation input. TypeScript callers with an exhaustive check of kana issue codes need to handle the new code. Normalizing a non-string value throws `TypeError` with the message `value must be a string`.
+
+## 0.2.0
 
 - Added `inputIndex` to invalid-character diagnostics for account validation and record and file creation. It locates each invalid character in the supplied text field using UTF-16 indices.
 

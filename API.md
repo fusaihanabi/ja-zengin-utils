@@ -6,15 +6,17 @@ The package exports named ESM functions and TypeScript declarations. The [wire s
 
 | Export | Input and result |
 |---|---|
-| `isZenginKanaCharacter(value, profile?)` | Returns whether a single character is in the selected repertoire. |
-| `validateZenginKana(value, options?)` | Returns `{ ok, byteLength }` and, on failure, `issues`. `byteLength` is `null` when the text contains a character outside the selected repertoire. |
-| `normalizeZenginKana(value, options?)` | Returns `{ value, changes, validation }`. Each change has `index`, `before`, and `after`. |
+| `isZenginKanaCharacter(value, profile?)` | Returns whether a single character is in the selected repertoire. Returns `false` for non-string values or unsupported profiles. |
+| `validateZenginKana(value, options?)` | Returns `{ ok, byteLength }` and, on failure, `issues`. A non-string value produces `invalid_format`. Invalid options produce `invalid_option`. `byteLength` is `null` in either case and when a character falls outside the selected repertoire. |
+| `normalizeZenginKana(value, options?)` | Returns `{ value, changes, validation }`. Each change has `index`, `before`, and `after`. A non-string value throws `TypeError` with the message `value must be a string`. For a string with invalid options, the result contains the original string, empty `changes`, and an `invalid_option` validation failure with `byteLength: null`. |
 | `formatCorporateAbbreviation(type, position)` | Returns a kana token such as `"ｶ)"` for `("株式会社", "start")`, `"(ｶ)"` for `"middle"`, or `"(ｶ"` for `"end"`. The caller inserts the token at the intended position. |
 | `isBankCode(value)`, `isBranchCode(value)`, `isAccountNumber(value)` | Check exactly 4, 3, or 7 ASCII digits respectively. |
 | `formatAccountNumber(value)` | Accepts a string of 1–7 ASCII digits and returns a seven-digit string padded with leading zeros as a `ZenginResult<string>`. |
 | `validateBankAccount(account, options?)` | Validates a `RecipientBankAccount` with `bankCode`, `branchCode`, `depositType`, `accountNumber`, and `recipientName`. Returns `ZenginResult<undefined>`. |
 
 Kana options are `profile` (default `accountName`), `maxBytes` (nonnegative safe integer, default unlimited), and `allowEmpty` (default `true`, set to `false` to reject empty and all-space values). Issues and changes use zero-based UTF-16 indices. Change indices refer to the original string. Validation indices refer to the string being validated. `changes` includes input and output text. Keep it local when processing sensitive names.
+
+Omitting options or passing `undefined` uses the defaults. An options argument must otherwise be a non-null object other than an array. An omitted or `undefined` property uses its default. `profile` must be a supported string and `allowEmpty` and normalization switches must be booleans. Each function checks its own options. The input type is checked first, and normalization checks its options before making any changes. A valid limit of `maxBytes: 0` still allows normalization and checks the resulting byte length.
 
 Normalization converts supported hiragana and full-width katakana to half-width kana, converts corresponding full-width letters, digits, selected punctuation and spaces, uppercases ASCII letters, and folds full-width voice marks and yen signs to their wire representations. `expandSmallKana`, `replaceLongVowelMark`, and `replaceMiddleDot` default to `true` and convert common small kana to regular-sized kana, long vowel marks to hyphens, and middle dots to periods. Set the respective option to `false` to retain that distinction. Unsupported characters remain available for review. Values are never truncated. Spacing, kanji readings, and corporate name components should come from the caller. The `corporateAbbreviations` object lists the recognized terms.
 

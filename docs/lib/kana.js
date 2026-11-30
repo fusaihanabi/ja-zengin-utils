@@ -8,16 +8,32 @@ export const zenginKanaProfiles = Object.freeze({
     edi: alphabet + kana + " \\｢｣()-/.",
     kiraboshiRecipient: alphabet + kana.replace("ｦ", "") + " \\｢｣()-/.",
 });
+function isKanaProfile(profile) {
+    return typeof profile === "string" && Object.prototype.hasOwnProperty.call(zenginKanaProfiles, profile);
+}
+function readValidationSettings(options) {
+    if (options === null || typeof options !== "object" || Array.isArray(options))
+        return undefined;
+    const { profile = "accountName", maxBytes, allowEmpty = true } = options;
+    if (!isKanaProfile(profile) || typeof allowEmpty !== "boolean" ||
+        (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0)))
+        return undefined;
+    return { profile, maxBytes, allowEmpty };
+}
+function invalidKanaArgument(code) {
+    return { ok: false, byteLength: null, issues: [{ code }] };
+}
 export function isZenginKanaCharacter(character, profile = "accountName") {
-    return character.length === 1 && Object.prototype.hasOwnProperty.call(zenginKanaProfiles, profile) &&
+    return typeof character === "string" && character.length === 1 && isKanaProfile(profile) &&
         zenginKanaProfiles[profile].includes(character);
 }
 export function validateZenginKana(value, options = {}) {
-    const { profile = "accountName", maxBytes, allowEmpty = true } = options;
-    if (!Object.prototype.hasOwnProperty.call(zenginKanaProfiles, profile) ||
-        (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0))) {
-        return { ok: false, byteLength: null, issues: [{ code: "invalid_option" }] };
-    }
+    if (typeof value !== "string")
+        return invalidKanaArgument("invalid_format");
+    const settings = readValidationSettings(options);
+    return settings ? validateKanaText(value, settings) : invalidKanaArgument("invalid_option");
+}
+function validateKanaText(value, { profile, maxBytes, allowEmpty }) {
     const repertoire = zenginKanaProfiles[profile];
     const issues = [];
     let index = 0;
@@ -65,17 +81,27 @@ function normalizeCharacter(character, options) {
     return options.expandSmallKana === false ? halfwidth : largeBySmall.get(halfwidth) ?? halfwidth;
 }
 export function normalizeZenginKana(value, options = {}) {
+    if (typeof value !== "string")
+        throw new TypeError("value must be a string");
+    const settings = readValidationSettings(options);
+    if (!settings)
+        return { value, changes: [], validation: invalidKanaArgument("invalid_option") };
+    const { expandSmallKana = true, replaceLongVowelMark = true, replaceMiddleDot = true } = options;
+    if (typeof expandSmallKana !== "boolean" || typeof replaceLongVowelMark !== "boolean" || typeof replaceMiddleDot !== "boolean") {
+        return { value, changes: [], validation: invalidKanaArgument("invalid_option") };
+    }
+    const switches = { expandSmallKana, replaceLongVowelMark, replaceMiddleDot };
     let normalized = "";
     let index = 0;
     const changes = [];
     for (const before of value) {
-        const after = normalizeCharacter(before, options);
+        const after = normalizeCharacter(before, switches);
         if (before !== after)
             changes.push({ index, before, after });
         normalized += after;
         index += before.length;
     }
-    return { value: normalized, changes, validation: validateZenginKana(normalized, options) };
+    return { value: normalized, changes, validation: validateKanaText(normalized, settings) };
 }
 export const corporateAbbreviations = Object.freeze({
     "株式会社": "ｶ", "有限会社": "ﾕ", "合名会社": "ﾒ", "合資会社": "ｼ", "合同会社": "ﾄﾞ",

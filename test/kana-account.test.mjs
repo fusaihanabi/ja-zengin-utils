@@ -6,6 +6,61 @@ import {
 } from "../dist/index.js"
 import { sampleTransfer } from "../docs/sample.mjs"
 
+test("kana APIs reject nonstring values and unsupported character profiles", () => {
+  const invalidFormat = { ok: false, byteLength: null, issues: [{ code: "invalid_format" }] }
+  for (const value of [undefined, null, 1, false, Symbol("A"), ["A"], new String("A")]) {
+    assert.equal(isZenginKanaCharacter(value), false)
+    assert.deepEqual(validateZenginKana(value), invalidFormat)
+    assert.throws(() => normalizeZenginKana(value), { name: "TypeError", message: "value must be a string" })
+  }
+  for (const profile of [null, "unknown", "toString", "__proto__", ["accountName"]]) {
+    assert.equal(isZenginKanaCharacter("A", profile), false)
+  }
+  assert.deepEqual(validateZenginKana(null, null), invalidFormat)
+  assert.throws(() => normalizeZenginKana(null, null), { name: "TypeError", message: "value must be a string" })
+})
+
+test("validation and normalization reject malformed shared options", () => {
+  const invalidOption = { ok: false, byteLength: null, issues: [{ code: "invalid_option" }] }
+  for (const options of [
+    null, [], 0, "", false,
+    { profile: null }, { profile: "unknown" }, { profile: "constructor" }, { profile: ["accountName"] },
+    { maxBytes: null }, { maxBytes: "1" }, { maxBytes: -1 }, { maxBytes: 0.5 },
+    { maxBytes: NaN }, { maxBytes: Infinity }, { maxBytes: Number.MAX_SAFE_INTEGER + 1 },
+    { allowEmpty: null }, { allowEmpty: "false" },
+  ]) {
+    assert.deepEqual(validateZenginKana("A", options), invalidOption)
+    assert.deepEqual(normalizeZenginKana("a", options), { value: "a", changes: [], validation: invalidOption })
+  }
+})
+
+test("normalization checks its own switches before converting text", () => {
+  const invalidOption = { ok: false, byteLength: null, issues: [{ code: "invalid_option" }] }
+  for (const key of ["expandSmallKana", "replaceLongVowelMark", "replaceMiddleDot"]) {
+    for (const value of [null, 0, "false"]) {
+      const options = { [key]: value }
+      assert.deepEqual(normalizeZenginKana("ャー・", options), { value: "ャー・", changes: [], validation: invalidOption })
+      assert.deepEqual(validateZenginKana("A", options), { ok: true, byteLength: 1 })
+    }
+  }
+})
+
+test("explicit undefined uses kana defaults and zero is a valid byte limit", () => {
+  const options = { profile: undefined, maxBytes: undefined, allowEmpty: undefined }
+  assert.equal(isZenginKanaCharacter("A", undefined), true)
+  assert.deepEqual(validateZenginKana("", options), { ok: true, byteLength: 0 })
+  assert.deepEqual(validateZenginKana("", { maxBytes: 0 }), { ok: true, byteLength: 0 })
+  assert.deepEqual(validateZenginKana("A", { maxBytes: Number.MAX_SAFE_INTEGER }), { ok: true, byteLength: 1 })
+  assert.deepEqual(normalizeZenginKana("ャー・", {
+    ...options, expandSmallKana: undefined, replaceLongVowelMark: undefined, replaceMiddleDot: undefined,
+  }), normalizeZenginKana("ャー・"))
+  assert.deepEqual(normalizeZenginKana("a", { maxBytes: 0 }), {
+    value: "A",
+    changes: [{ index: 0, before: "a", after: "A" }],
+    validation: { ok: false, byteLength: 1, issues: [{ code: "field_overflow", expected: 0, actual: 1 }] },
+  })
+})
+
 test("normalization is explicit and reports replacements with original UTF-16 offsets", () => {
   const result = normalizeZenginKana("Ａがっぽー・ｶ゙🙂ｚ")
   assert.equal(result.value, "Aｶﾞﾂﾎﾟ-.ｶﾞ🙂Z")

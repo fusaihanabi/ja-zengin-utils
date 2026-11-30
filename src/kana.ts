@@ -21,23 +21,46 @@ export interface ValidateZenginKanaOptions {
 export type ZenginKanaIssue =
   | { readonly code: "invalid_character"; readonly index: number }
   | { readonly code: "field_overflow"; readonly expected: number; readonly actual: number }
-  | { readonly code: "required_field" | "invalid_option" }
+  | { readonly code: "required_field" | "invalid_format" | "invalid_option" }
 
 export type ZenginKanaValidation =
   | { readonly ok: true; readonly byteLength: number }
   | { readonly ok: false; readonly byteLength: number | null; readonly issues: readonly ZenginKanaIssue[] }
 
+interface KanaValidationSettings {
+  readonly profile: ZenginKanaProfile
+  readonly maxBytes: number | undefined
+  readonly allowEmpty: boolean
+}
+
+function isKanaProfile(profile: unknown): profile is ZenginKanaProfile {
+  return typeof profile === "string" && Object.prototype.hasOwnProperty.call(zenginKanaProfiles, profile)
+}
+
+function readValidationSettings(options: ValidateZenginKanaOptions): KanaValidationSettings | undefined {
+  if (options === null || typeof options !== "object" || Array.isArray(options)) return undefined
+  const { profile = "accountName", maxBytes, allowEmpty = true } = options
+  if (!isKanaProfile(profile) || typeof allowEmpty !== "boolean" ||
+    (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0))) return undefined
+  return { profile, maxBytes, allowEmpty }
+}
+
+function invalidKanaArgument(code: "invalid_format" | "invalid_option"): ZenginKanaValidation {
+  return { ok: false, byteLength: null, issues: [{ code }] }
+}
+
 export function isZenginKanaCharacter(character: string, profile: ZenginKanaProfile = "accountName"): boolean {
-  return character.length === 1 && Object.prototype.hasOwnProperty.call(zenginKanaProfiles, profile) &&
+  return typeof character === "string" && character.length === 1 && isKanaProfile(profile) &&
     zenginKanaProfiles[profile].includes(character)
 }
 
 export function validateZenginKana(value: string, options: ValidateZenginKanaOptions = {}): ZenginKanaValidation {
-  const { profile = "accountName", maxBytes, allowEmpty = true } = options
-  if (!Object.prototype.hasOwnProperty.call(zenginKanaProfiles, profile) ||
-    (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0))) {
-    return { ok: false, byteLength: null, issues: [{ code: "invalid_option" }] }
-  }
+  if (typeof value !== "string") return invalidKanaArgument("invalid_format")
+  const settings = readValidationSettings(options)
+  return settings ? validateKanaText(value, settings) : invalidKanaArgument("invalid_option")
+}
+
+function validateKanaText(value: string, { profile, maxBytes, allowEmpty }: KanaValidationSettings): ZenginKanaValidation {
   const repertoire = zenginKanaProfiles[profile]
   const issues: ZenginKanaIssue[] = []
   let index = 0
@@ -96,16 +119,25 @@ function normalizeCharacter(character: string, options: NormalizeZenginKanaOptio
 }
 
 export function normalizeZenginKana(value: string, options: NormalizeZenginKanaOptions = {}): ZenginKanaNormalization {
+  if (typeof value !== "string") throw new TypeError("value must be a string")
+  const settings = readValidationSettings(options)
+  if (!settings) return { value, changes: [], validation: invalidKanaArgument("invalid_option") }
+  const { expandSmallKana = true, replaceLongVowelMark = true, replaceMiddleDot = true } = options
+  if (typeof expandSmallKana !== "boolean" || typeof replaceLongVowelMark !== "boolean" || typeof replaceMiddleDot !== "boolean") {
+    return { value, changes: [], validation: invalidKanaArgument("invalid_option") }
+  }
+
+  const switches = { expandSmallKana, replaceLongVowelMark, replaceMiddleDot }
   let normalized = ""
   let index = 0
   const changes: ZenginKanaChange[] = []
   for (const before of value) {
-    const after = normalizeCharacter(before, options)
+    const after = normalizeCharacter(before, switches)
     if (before !== after) changes.push({ index, before, after })
     normalized += after
     index += before.length
   }
-  return { value: normalized, changes, validation: validateZenginKana(normalized, options) }
+  return { value: normalized, changes, validation: validateKanaText(normalized, settings) }
 }
 
 export const corporateAbbreviations = Object.freeze({

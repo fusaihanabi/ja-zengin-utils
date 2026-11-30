@@ -32,8 +32,13 @@ try {
   run([npmCli, "install", "--dry-run=false", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", archive], temporary)
   run(["--input-type=module", "-e", [
     'import assert from "node:assert/strict"',
-    'import { parseZenginRecord, validateBankAccount, validateZenginKana } from "ja-zengin-utils"',
+    'import { isZenginKanaCharacter, normalizeZenginKana, parseZenginRecord, validateBankAccount, validateZenginKana } from "ja-zengin-utils"',
     'assert.equal(validateZenginKana("ｶﾞ").byteLength, 2)',
+    'assert.equal(isZenginKanaCharacter(["A"]), false)',
+    'assert.deepEqual(validateZenginKana(null), { ok: false, byteLength: null, issues: [{ code: "invalid_format" }] })',
+    'const invalidOption = { ok: false, byteLength: null, issues: [{ code: "invalid_option" }] }',
+    'assert.deepEqual(normalizeZenginKana("a", null), { value: "a", changes: [], validation: invalidOption })',
+    'assert.throws(() => normalizeZenginKana(null), { name: "TypeError", message: "value must be a string" })',
     'const bytes = new Uint8Array(120).fill(32)',
     'bytes[0] = 57',
     'assert.deepEqual(parseZenginRecord(bytes), { ok: true, value: { type: "end" } })',
