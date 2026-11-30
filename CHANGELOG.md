@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.4.1 — Unreleased
+## 0.5.0 — Unreleased
+
+- Added `inspectZenginFile` to validate a file and return its verified count, total amount, and framing without retaining the detail records or the mixed-separator history.
+- Updated the demo and the README usage examples to display file summaries using `inspectZenginFile`.
+
+## 0.4.1
 
 - Reduced memory use during `validateZenginFile` by validating detail records and separators without retaining them for the rest of the scan.
 

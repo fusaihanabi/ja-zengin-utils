@@ -29,6 +29,10 @@ export interface ZenginFileFraming {
   readonly eof: boolean
 }
 
+export interface ZenginFileInspection extends ZenginFileSummary {
+  readonly framing: Omit<ZenginFileFraming, "recordSeparators">
+}
+
 export interface ParsedZenginFile extends ZenginFileData {
   readonly trailer: ZenginTrailerRecord
   readonly framing: ZenginFileFraming
@@ -288,4 +292,11 @@ export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptio
 export function validateZenginFile(bytes: Uint8Array, options: ParseZenginFileOptions = {}): ZenginResult<undefined> {
   const result = scanZenginFile(bytes, options)
   return result.ok ? success(undefined) : result
+}
+
+export function inspectZenginFile(bytes: Uint8Array, options: ParseZenginFileOptions = {}): ZenginResult<ZenginFileInspection> {
+  const result = scanZenginFile(bytes, options)
+  if (!result.ok) return result
+  const { trailer, framing } = result.value
+  return success({ count: trailer.count, totalAmount: trailer.totalAmount, framing })
 }

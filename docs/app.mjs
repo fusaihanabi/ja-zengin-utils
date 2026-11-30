@@ -1,4 +1,4 @@
-import { createZenginFile, normalizeZenginKana, parseZenginFile, validateRecipientName, zenginProfiles, zenginRecordLayouts } from "./lib/index.js"
+import { createZenginFile, inspectZenginFile, normalizeZenginKana, validateRecipientName, zenginProfiles, zenginRecordLayouts } from "./lib/index.js"
 import { sampleTransfer } from "./sample.mjs"
 
 const element = id => document.getElementById(id)
@@ -160,7 +160,7 @@ parseButton.addEventListener("click", async () => {
   try {
     const input = await selectedFile.arrayBuffer()
     if (revision !== parseRevision) return
-    const result = parseZenginFile(new Uint8Array(input), { profile: selectedProfile })
+    const result = inspectZenginFile(new Uint8Array(input), { profile: selectedProfile })
     if (!result.ok) {
       status("parse-status", "ファイルの検証に失敗しました。", "error")
       for (const issue of result.issues.slice(0, 12)) {
@@ -176,9 +176,9 @@ parseButton.addEventListener("click", async () => {
       parseErrors.hidden = false
       return
     }
-    const { trailer, framing } = result.value
-    element("parsed-count").textContent = `${amountFormat.format(trailer.count)} 件`
-    element("parsed-amount").textContent = `${amountFormat.format(trailer.totalAmount)} 円`
+    const { count, totalAmount, framing } = result.value
+    element("parsed-count").textContent = `${amountFormat.format(count)} 件`
+    element("parsed-amount").textContent = `${amountFormat.format(totalAmount)} 円`
     element("parsed-ending").textContent = endingLabels[framing.lineEnding]
     element("parsed-eof").textContent = `末尾改行 ${framing.finalNewline ? "あり" : "なし"} / EOF ${framing.eof ? "あり" : "なし"}`
     parseResult.hidden = false

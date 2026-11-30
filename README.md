@@ -9,7 +9,7 @@
 `npm install ja-zengin-utils` は npm 公開後に利用できます。開発中はこのディレクトリで `npm run build` を実行すると `dist/index.js` を読み込めます。
 
 ```ts
-import { createZenginFile, normalizeZenginKana, parseZenginFile, validateRecipientName } from "ja-zengin-utils"
+import { createZenginFile, inspectZenginFile, normalizeZenginKana, validateRecipientName } from "ja-zengin-utils"
 
 const profile = "chiba-web-eb"
 const { value: recipientName } = normalizeZenginKana("デモ カナ")
@@ -34,8 +34,8 @@ const file = createZenginFile({
 }, { profile, lineEnding: "crlf" })
 
 if (file.ok) {
-  const parsed = parseZenginFile(file.value, { profile })
-  if (parsed.ok) console.log(parsed.value.trailer.totalAmount) // 12500n
+  const inspection = inspectZenginFile(file.value, { profile })
+  if (inspection.ok) console.log(inspection.value.totalAmount) // 12500n
 }
 ```
 
@@ -43,20 +43,22 @@ if (file.ok) {
 
 正規化では変換箇所を取得できます。`validateRecipientName` は指定した銀行プロファイルで受取人名だけを検証します。振込ファイル生成時は渡された値を検証し、数字・文字項目を規定のバイト幅に整形します。診断にはコード、項目名、レコード番号、バイト位置などが含まれ、元の口座番号・受取人名・金額は含まれません。
 
+`inspectZenginFile` はファイルを検証し、件数、合計金額、改行情報を返します。各明細を読み出す場合は `parseZenginFile` を使います。
+
 ## CDN
 
 npm 公開後は、バージョンを指定して [unpkg](https://unpkg.com/) または [jsDelivr](https://www.jsdelivr.com/) からブラウザ用の ESM を読み込めます。
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.4.1/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.5.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.4.1/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
+jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.5.0/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
 
 ## 対応範囲
 
@@ -72,7 +74,7 @@ npm run check:package
 npm run build:demo
 ```
 
-ライブデモでは受取人名の検証、架空の総合振込ファイルの生成・保存、端末上のファイルの解析をブラウザ内で試せます。ローカルで確認する場合は `docs/` を HTTP で配信します。[ライブデモ](https://fusaihanabi.github.io/ja-zengin-utils/) · [デモソース](docs/index.html)
+ライブデモでは受取人名の検証、架空の総合振込ファイルの生成・保存、端末上のファイルの検証と概要表示をブラウザ内で試せます。ローカルで確認する場合は `docs/` を HTTP で配信します。[ライブデモ](https://fusaihanabi.github.io/ja-zengin-utils/) · [デモソース](docs/index.html)
 
 ## 関連ライブラリ
 

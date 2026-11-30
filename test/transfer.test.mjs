@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { runInNewContext } from "node:vm"
 import {
-  createZenginFile, createZenginRecord, MAX_TOTAL_AMOUNT, MAX_TRANSFER_AMOUNT, parseZenginFile, parseZenginRecord,
+  createZenginFile, createZenginRecord, inspectZenginFile, MAX_TOTAL_AMOUNT, MAX_TRANSFER_AMOUNT, parseZenginFile, parseZenginRecord,
   normalizeZenginKana, summarizeZenginFile, validateBankAccount, validateRecipientName, validateZenginFile,
   ZENGIN_RECORD_LENGTH, zenginRecordLayouts,
 } from "../dist/index.js"
@@ -329,12 +329,31 @@ test("trailer count and amount mismatches are independently reported", () => {
   assert.equal(issues(validateZenginFile(updated(golden, 367, "000000017301")))[0].code, "amount_mismatch")
 })
 
-test("file validation preserves diagnostic details and order", () => {
+test("file inspection reports verified totals and framing without retaining record details", () => {
+  for (const writeOptions of [
+    {},
+    { lineEnding: "crlf", finalNewline: true },
+    { ...kiraboshi, lineEnding: "none", finalNewline: true, finalLineEnding: "lf", eof: true },
+    { ...kiraboshi, lineEnding: "mixed", recordSeparators: ["crlf", "none", "lf", "cr"],
+      finalNewline: true, finalLineEnding: "cr", eof: true },
+  ]) {
+    const bytes = ok(createZenginFile(sampleTransfer, writeOptions))
+    const readOptions = { profile: writeOptions.profile }
+    const parsed = ok(parseZenginFile(bytes, readOptions))
+    const { count, totalAmount } = parsed.trailer
+    const { recordSeparators, ...framing } = parsed.framing
+    assert.deepEqual(ok(inspectZenginFile(bytes, readOptions)), { count, totalAmount, framing })
+  }
+})
+
+test("file inspection and validation preserve diagnostic details and order", () => {
   const mixed = ok(createZenginFile(sampleTransfer, {
     ...kiraboshi, lineEnding: "mixed", recordSeparators: ["crlf", "crlf", "lf", "crlf"],
     finalNewline: true, finalLineEnding: "cr", eof: true,
   }))
   for (const [bytes, options, codes] of [
+    ["text", {}, ["invalid_format"]],
+    [golden, { profile: "unknown" }, ["invalid_option"]],
     [golden.subarray(0, -1), {}, ["invalid_length"]],
     [golden.subarray(0, -ZENGIN_RECORD_LENGTH), {}, ["missing_record"]],
     [bytesFrom(headerBytes, trailerBytes, endBytes), {}, ["record_order"]],
@@ -350,6 +369,7 @@ test("file validation preserves diagnostic details and order", () => {
     const parsed = parseZenginFile(bytes, options)
     assert.deepEqual(issues(parsed).map(issue => issue.code), codes)
     assert.deepEqual(validateZenginFile(bytes, options), parsed)
+    assert.deepEqual(inspectZenginFile(bytes, options), parsed)
   }
 })
 

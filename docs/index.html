@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
-  <meta name="description" content="全銀カナの検証と、総合振込の120バイト固定長ファイルの生成・解析をブラウザ内で試せるTypeScriptライブラリ。">
+  <meta name="description" content="全銀カナの検証と、総合振込の120バイト固定長ファイルの生成・概要確認をブラウザ内で試せるTypeScriptライブラリ。">
   <title>ja-zengin-utils | 全銀カナと総合振込ファイル</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
@@ -88,12 +88,12 @@ validateRecipientName(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>)
             <p id="generate-status" class="status" role="status"></p>
           </section>
           <section class="card" aria-labelledby="parse-title">
-            <h3 id="parse-title">ローカルファイルを解析</h3>
+            <h3 id="parse-title">ローカルファイルを検証</h3>
             <p class="card-description" id="file-help">振込ファイルは端末内で読み取ります。</p>
             <label for="file">総合振込の固定長ファイル</label>
             <input id="file" type="file" aria-describedby="file-help">
             <div class="actions">
-              <button id="parse" type="button" disabled>選択ファイルを解析</button>
+              <button id="parse" type="button" disabled>選択ファイルを検証</button>
             </div>
             <p id="parse-status" class="status" role="status"></p>
             <dl id="parse-result" class="summary" hidden>
@@ -136,8 +136,8 @@ validateRecipientName(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>)
           <dd>ヘッダー、明細、トレーラー、エンドを120バイトのレコード単位で扱います。</dd>
         </div>
         <div class="card">
-          <dt><code>createZenginFile</code> <code>parseZenginFile</code> <code>validateZenginFile</code></dt>
-          <dd><code>Uint8Array</code> を入出力に使い、レコードの順序、件数、合計金額を検証します。円額は <code>bigint</code> です。</dd>
+          <dt><code>createZenginFile</code> <code>parseZenginFile</code> <code>inspectZenginFile</code> <code>validateZenginFile</code></dt>
+          <dd><code>Uint8Array</code> を入出力に使います。<code>inspectZenginFile</code> は検証済みの件数、合計金額、改行情報を返します。円額は <code>bigint</code> です。</dd>
         </div>
       </dl>
     </section>
@@ -149,14 +149,14 @@ validateRecipientName(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>)
         <div>
           <h3>unpkg</h3>
           <div class="copy-row">
-            <pre class="code-block" tabindex="0"><code id="unpkg-url">https://unpkg.com/ja-zengin-utils@0.4.1/dist/index.js</code></pre>
+            <pre class="code-block" tabindex="0"><code id="unpkg-url">https://unpkg.com/ja-zengin-utils@0.5.0/dist/index.js</code></pre>
             <button class="secondary" type="button" data-copy="unpkg-url" aria-label="unpkgのURLをコピー" hidden>コピー</button>
           </div>
         </div>
         <div>
           <h3>jsDelivr</h3>
           <div class="copy-row">
-            <pre class="code-block" tabindex="0"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.4.1/dist/index.js</code></pre>
+            <pre class="code-block" tabindex="0"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.5.0/dist/index.js</code></pre>
             <button class="secondary" type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
           </div>
         </div>
@@ -164,7 +164,7 @@ validateRecipientName(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>)
       <p class="status" role="status" data-copy-status></p>
       <h3 class="guide-note">HTML で使う例</h3>
       <pre class="code-block" tabindex="0" aria-label="unpkgでESMを使うHTMLの例"><code>&lt;script type="module"&gt;
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.4.1/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.5.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
 &lt;/script&gt;</code></pre>

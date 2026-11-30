@@ -9,7 +9,7 @@ TypeScript utilities for Zengin kana and Japanese bulk bank transfer files with 
 `npm install ja-zengin-utils` will be available after publication. From the source checkout, run `npm run build` to use the entry point at `dist/index.js`.
 
 ```ts
-import { createZenginFile, normalizeZenginKana, parseZenginFile, validateRecipientName } from "ja-zengin-utils"
+import { createZenginFile, inspectZenginFile, normalizeZenginKana, validateRecipientName } from "ja-zengin-utils"
 
 const profile = "chiba-web-eb"
 const { value: recipientName } = normalizeZenginKana("デモ カナ")
@@ -32,8 +32,8 @@ const output = createZenginFile({
 }, { profile, lineEnding: "crlf" })
 
 if (output.ok) {
-  const file = parseZenginFile(output.value, { profile })
-  if (file.ok) console.log(file.value.trailer.totalAmount) // 12500n
+  const inspection = inspectZenginFile(output.value, { profile })
+  if (inspection.ok) console.log(inspection.value.totalAmount) // 12500n
 }
 ```
 
@@ -41,20 +41,22 @@ The example uses fictional data and all-zero bank and branch placeholders. Keep 
 
 Input normalization is explicit and returns a change list. `validateRecipientName` checks the recipient name on its own under the selected bank profile. Record and file writers validate incoming values and apply the specified field padding. Diagnostics contain error codes and location metadata and omit raw account numbers, names, and amounts.
 
+`inspectZenginFile` validates the file and returns its count, total amount, and framing information. Use `parseZenginFile` to read the individual records.
+
 ## CDN
 
 After npm publication, import the ESM entry in the browser from [unpkg](https://unpkg.com/) or [jsDelivr](https://www.jsdelivr.com/) using a pinned version.
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.4.1/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.5.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.4.1/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
+The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.5.0/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
 
 ## Supported files
 
@@ -62,7 +64,7 @@ The first release handles single-batch bulk transfer files with service code `21
 
 ## Development and demo
 
-Run `npm ci`, `npm run typecheck`, `npm test`, `npm run check:package`, and `npm run build:demo`. Validation, sample file generation, and file parsing run inside the browser. Serve `docs/` over HTTP to preview it locally. [Live demo](https://fusaihanabi.github.io/ja-zengin-utils/) · [Demo source](docs/index.html)
+Run `npm ci`, `npm run typecheck`, `npm test`, `npm run check:package`, and `npm run build:demo`. Recipient name validation, sample file generation, and local file inspection run inside the browser. Serve `docs/` over HTTP to preview it locally. [Live demo](https://fusaihanabi.github.io/ja-zengin-utils/) · [Demo source](docs/index.html)
 
 ## Related libraries
 

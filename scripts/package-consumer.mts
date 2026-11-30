@@ -1,5 +1,7 @@
-import { createZenginFile, parseZenginFile, validateRecipientName, validateZenginFile, validateZenginKana } from "ja-zengin-utils"
-import type { ParseZenginFileOptions, ZenginDataRecord, ZenginFileData, ZenginIssue, ZenginKanaIssue, ZenginResult } from "ja-zengin-utils"
+import { createZenginFile, inspectZenginFile, parseZenginFile, validateRecipientName, validateZenginFile, validateZenginKana } from "ja-zengin-utils"
+import type {
+  ParseZenginFileOptions, ZenginDataRecord, ZenginFileData, ZenginFileInspection, ZenginIssue, ZenginKanaIssue, ZenginResult,
+} from "ja-zengin-utils"
 
 function check(data: ZenginFileData): bigint | readonly ZenginIssue[] {
   const encoded: ZenginResult<Uint8Array> = createZenginFile(data)
@@ -22,6 +24,10 @@ function checkFile(bytes: Uint8Array, options?: ParseZenginFileOptions): ZenginR
   return validateZenginFile(bytes, options)
 }
 
+function checkInspection(bytes: Uint8Array, options?: ParseZenginFileOptions): ZenginResult<ZenginFileInspection> {
+  return inspectZenginFile(bytes, options)
+}
+
 const invalidKanaInput: ZenginKanaIssue = { code: "invalid_format" }
 
-export { check, checkFile, checkRecipientName, getInputIndex, invalidKanaInput, validateZenginKana }
+export { check, checkFile, checkInspection, checkRecipientName, getInputIndex, invalidKanaInput, validateZenginKana }

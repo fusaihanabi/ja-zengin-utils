@@ -270,3 +270,10 @@ export function validateZenginFile(bytes, options = {}) {
     const result = scanZenginFile(bytes, options);
     return result.ok ? success(undefined) : result;
 }
+export function inspectZenginFile(bytes, options = {}) {
+    const result = scanZenginFile(bytes, options);
+    if (!result.ok)
+        return result;
+    const { trailer, framing } = result.value;
+    return success({ count: trailer.count, totalAmount: trailer.totalAmount, framing });
+}

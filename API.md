@@ -42,8 +42,11 @@ The frozen `zenginKanaProfiles` object gives exact character sets. All include u
 | `parseZenginRecord(bytes, options?)` | Parses exactly one 120-byte `Uint8Array` into `ZenginResult<ZenginRecord>`. |
 | `createZenginFile(data, options?)` | Encodes `{ header, records }` and generates the trailer and end from the checked input. Returns `ZenginResult<Uint8Array>`. |
 | `parseZenginFile(bytes, options?)` | Validates framing, order, fields, count and total amount. Returns `ZenginResult<ParsedZenginFile>` with `header`, `records`, `trailer`, and `framing`. |
+| `inspectZenginFile(bytes, options?)` | Applies the same checks as parsing and returns `ZenginResult<ZenginFileInspection>` with the verified `count`, `totalAmount`, and `framing`. |
 | `validateZenginFile(bytes, options?)` | Applies the same checks as parsing and returns `ZenginResult<undefined>`. It scans the supplied byte array one record at a time and discards each detail record and boundary separator after checking it. |
 | `summarizeZenginFile({ records })` | Returns `ZenginResult<{ count: number; totalAmount: bigint }>`. Validates detail amounts and computes an exact sum even when it exceeds the trailer width. An empty list has a zero summary. |
+
+`inspectZenginFile` returns its summary after validating the entire file and checking the trailer against the detail records. `totalAmount` is a whole-yen `bigint`. Its framing reports `lineEnding`, `finalNewline`, and `eof`. When a final newline differs from the inter-record convention, `finalLineEnding` gives its type. For mixed separators, `lineEnding` is `"mixed"`. Use `parseZenginFile` to obtain the individual records and the full `recordSeparators` list for mixed files.
 
 Record types are `ZenginHeaderRecord` (`type: "header"`), `ZenginDataRecord` (`"data"`), `ZenginTrailerRecord` (`"trailer"`), and `ZenginEndRecord` (`"end"`). Bank information in `header.originator` and `data.recipient` consists of exact-width strings, with a `depositType` selected from the profile. The recipient must include a `recipientName`. Optional `bankName` and `branchName` are sibling properties on either record. `payerCode` is a 10-digit string. `payerName` is a string and can be empty under the Kiraboshi profile. `transferDate` is `MMDD`. Detail amounts are positive whole-yen `bigint` values. Trailer amounts are nonnegative `bigint` values.
 
