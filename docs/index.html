@@ -33,11 +33,11 @@
             <a class="button-link" href="#install">導入方法</a>
           </div>
         </div>
-        <pre class="code-block" tabindex="0" aria-label="全銀カナ検証のTypeScript例"><code><span class="code-keyword">import</span> { validateZenginKana }
+        <pre class="code-block" tabindex="0" aria-label="受取人名検証のTypeScript例"><code><span class="code-keyword">import</span> { validateRecipientName }
   <span class="code-keyword">from</span> <span class="code-string">"ja-zengin-utils"</span>
 
-validateZenginKana(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>, { maxBytes: 30 })
-<span class="code-comment">// { ok: true, byteLength: 6 }</span></code></pre>
+validateRecipientName(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>)
+<span class="code-comment">// { ok: true, value: { byteLength: 6 } }</span></code></pre>
       </div>
     </section>
 
@@ -58,7 +58,7 @@ validateZenginKana(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>, { maxByt
       <noscript>このデモには JavaScript が必要です。</noscript>
       <div class="workspace">
         <section class="card kana-card" aria-labelledby="kana-title">
-          <h3 id="kana-title">全銀カナを検証</h3>
+          <h3 id="kana-title">受取人名を検証</h3>
           <label for="kana">受取人名（最大30バイト）</label>
           <textarea id="kana" rows="3" spellcheck="false" autocomplete="off">ﾃﾞﾓ ｶﾅ</textarea>
           <p id="kana-status" class="status" role="status"></p>
@@ -128,8 +128,8 @@ validateZenginKana(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>, { maxByt
           <dd>使用できる文字とバイト数を確認します。正規化を呼ぶと変換候補と差分が得られます。</dd>
         </div>
         <div class="card">
-          <dt><code>validateBankAccount</code> <code>formatAccountNumber</code></dt>
-          <dd>銀行・支店・口座番号と名義の形式を確認します。口座番号は文字列のまま扱います。</dd>
+          <dt><code>validateRecipientName</code> <code>validateBankAccount</code> <code>formatAccountNumber</code></dt>
+          <dd>指定した仕様プロファイルで受取人名だけを検証できます。口座番号は文字列のまま扱います。</dd>
         </div>
         <div class="card">
           <dt><code>createZenginRecord</code> <code>parseZenginRecord</code></dt>
@@ -149,14 +149,14 @@ validateZenginKana(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>, { maxByt
         <div>
           <h3>unpkg</h3>
           <div class="copy-row">
-            <pre class="code-block" tabindex="0"><code id="unpkg-url">https://unpkg.com/ja-zengin-utils@0.3.0/dist/index.js</code></pre>
+            <pre class="code-block" tabindex="0"><code id="unpkg-url">https://unpkg.com/ja-zengin-utils@0.4.0/dist/index.js</code></pre>
             <button class="secondary" type="button" data-copy="unpkg-url" aria-label="unpkgのURLをコピー" hidden>コピー</button>
           </div>
         </div>
         <div>
           <h3>jsDelivr</h3>
           <div class="copy-row">
-            <pre class="code-block" tabindex="0"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.3.0/dist/index.js</code></pre>
+            <pre class="code-block" tabindex="0"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.4.0/dist/index.js</code></pre>
             <button class="secondary" type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
           </div>
         </div>
@@ -164,7 +164,7 @@ validateZenginKana(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>, { maxByt
       <p class="status" role="status" data-copy-status></p>
       <h3 class="guide-note">HTML で使う例</h3>
       <pre class="code-block" tabindex="0" aria-label="unpkgでESMを使うHTMLの例"><code>&lt;script type="module"&gt;
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.3.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.4.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
 &lt;/script&gt;</code></pre>

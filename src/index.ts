@@ -1,4 +1,4 @@
-export { formatAccountNumber, isAccountNumber, isBankCode, isBranchCode, validateBankAccount } from "./account.js"
+export { formatAccountNumber, isAccountNumber, isBankCode, isBranchCode, validateBankAccount, validateRecipientName } from "./account.js"
 export type { BankAccount, RecipientBankAccount } from "./account.js"
 export type { RecordType, ZenginErrorCode, ZenginIssue, ZenginResult } from "./errors.js"
 export { createZenginFile, parseZenginFile, summarizeZenginFile, validateZenginFile } from "./file.js"

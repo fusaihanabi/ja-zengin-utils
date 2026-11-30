@@ -1,9 +1,8 @@
-import { hasDigitWidth, validateTransferText } from "./account.js"
-import type { BankAccount, RecipientBankAccount } from "./account.js"
+import { hasDigitWidth, recipientNameRules, validateTransferText } from "./account.js"
+import type { BankAccount, RecipientBankAccount, TransferTextRules } from "./account.js"
 import { decodeJisByte, encodeJisText, hasUnicodeBom, isByteArray } from "./encoding.js"
 import { failure, success } from "./errors.js"
 import type { RecordType, ZenginErrorCode, ZenginIssue, ZenginResult } from "./errors.js"
-import type { ZenginKanaProfile } from "./kana.js"
 import { ZENGIN_RECORD_LENGTH, zenginRecordLayouts } from "./layout.js"
 import type { ZenginFieldLayout } from "./layout.js"
 import { getProfile } from "./profiles.js"
@@ -146,7 +145,7 @@ class RecordFields {
     return choices[0]
   }
 
-  text(field: ZenginFieldLayout, input: string | undefined, profile: ZenginKanaProfile, allowEmpty: boolean, allowLeadingSpace = false): string {
+  text(field: ZenginFieldLayout, input: string | undefined, rules: TransferTextRules): string {
     const raw = this.reading ? this.read(field) : input
     if (raw === undefined && this.reading) return ""
     if (typeof raw !== "string") {
@@ -154,7 +153,7 @@ class RecordFields {
       return ""
     }
     const value = this.reading ? raw.replace(/ +$/, "") : raw
-    const issues = validateTransferText(value, profile, field.length, allowEmpty, allowLeadingSpace)
+    const issues = validateTransferText(value, field.length, rules)
     for (const { code, index, ...details } of issues) {
       this.issue(field, code, {
         ...details,
@@ -207,16 +206,20 @@ function header(fields: RecordFields, profile: ZenginProfileDefinition, input?: 
   fields.literal(spec.transferType, "21", "unsupported_transfer_type")
   fields.literal(spec.encoding, "0", "unsupported_encoding")
   const payerCode = fields.digits(spec.payerCode, input?.payerCode)
-  const payerName = fields.text(spec.payerName, input?.payerName, "accountName", !profile.payerNameRequired, profile.allowsLeadingNameSpace)
+  const payerName = fields.text(spec.payerName, input?.payerName, {
+    kanaProfile: "accountName", allowEmpty: !profile.payerNameRequired, allowLeadingSpace: profile.allowsLeadingNameSpace,
+  })
   const transferDate = fields.digits(spec.transferDate, input?.transferDate)
   if (transferDate && !isTransferDate(transferDate)) {
     fields.issue(spec.transferDate, "invalid_date", { expected: "valid MMDD", actual: "invalid calendar date" })
   }
   const bankCode = fields.digits(spec.bankCode, input?.originator?.bankCode)
   const { bankName: inputBankName = "", branchName: inputBranchName = "" } = input ?? {}
-  const bankName = fields.text(spec.bankName, inputBankName, "bankName", true, profile.allowsLeadingNameSpace)
+  const bankName = fields.text(spec.bankName, inputBankName, {
+    kanaProfile: "bankName", allowEmpty: true, allowLeadingSpace: profile.allowsLeadingNameSpace,
+  })
   const branchCode = fields.digits(spec.branchCode, input?.originator?.branchCode)
-  const branchName = fields.text(spec.branchName, inputBranchName, "branchName", true)
+  const branchName = fields.text(spec.branchName, inputBranchName, { kanaProfile: "branchName", allowEmpty: true })
   const depositType = fields.choice(spec.depositType, profile.originatorDepositTypes, input?.originator?.depositType, "invalid_deposit_type")
   const accountNumber = fields.digits(spec.accountNumber, input?.originator?.accountNumber)
   fields.literal(spec.reserved, " ".repeat(spec.reserved.length))
@@ -229,14 +232,15 @@ function data(fields: RecordFields, profile: ZenginProfileDefinition, input?: Ze
   const bankCode = fields.digits(spec.bankCode, input?.recipient?.bankCode)
   const { bankName: inputBankName = "", branchName: inputBranchName = "",
     transferClassification: inputClassification = profile.defaultTransferClassification } = input ?? {}
-  const bankName = fields.text(spec.bankName, inputBankName, "bankName", true, profile.allowsLeadingNameSpace)
+  const bankName = fields.text(spec.bankName, inputBankName, {
+    kanaProfile: "bankName", allowEmpty: true, allowLeadingSpace: profile.allowsLeadingNameSpace,
+  })
   const branchCode = fields.digits(spec.branchCode, input?.recipient?.branchCode)
-  const branchName = fields.text(spec.branchName, inputBranchName, "branchName", true)
+  const branchName = fields.text(spec.branchName, inputBranchName, { kanaProfile: "branchName", allowEmpty: true })
   fields.literal(spec.clearingHouseCode, "0000")
   const depositType = fields.choice(spec.depositType, profile.recipientDepositTypes, input?.recipient?.depositType, "invalid_deposit_type")
   const accountNumber = fields.digits(spec.accountNumber, input?.recipient?.accountNumber)
-  const recipientName = fields.text(spec.recipientName, input?.recipient?.recipientName,
-    profile.recipientKanaProfile, false, profile.allowsLeadingNameSpace)
+  const recipientName = fields.text(spec.recipientName, input?.recipient?.recipientName, recipientNameRules(profile))
   const amount = fields.amount(spec.amount, input?.amount, 1n, MAX_TRANSFER_AMOUNT)
   fields.literal(spec.newCode, "0")
   const referenceInput = input?.reference
@@ -250,13 +254,16 @@ function data(fields: RecordFields, profile: ZenginProfileDefinition, input?: Ze
   const indicator = fields.choice(spec.ediIndicator, [" ", "Y"], referenceInput?.type === "edi" ? "Y" : " ", "invalid_reference")
   let reference: TransferReference | undefined
   if (indicator === "Y") {
-    const information = fields.text(spec.ediInformation, referenceInput?.type === "edi" ? referenceInput.information : undefined, "edi", true, true)
+    const information = fields.text(spec.ediInformation, referenceInput?.type === "edi" ? referenceInput.information : undefined, {
+      kanaProfile: "edi", allowEmpty: true, allowLeadingSpace: true,
+    })
     reference = { type: "edi", information }
   } else {
     const customer = referenceInput?.type === "customer" ? referenceInput : undefined
     const { code1: inputCode1 = "", code2: inputCode2 = "" } = customer ?? {}
-    const code1 = fields.text(spec.customerCode1, inputCode1, "customerCode", true, true)
-    const code2 = fields.text(spec.customerCode2, inputCode2, "customerCode", true, true)
+    const rules = { kanaProfile: "customerCode", allowEmpty: true, allowLeadingSpace: true } satisfies TransferTextRules
+    const code1 = fields.text(spec.customerCode1, inputCode1, rules)
+    const code2 = fields.text(spec.customerCode2, inputCode2, rules)
     if (code1 || code2) reference = { type: "customer", ...(code1 ? { code1 } : {}), ...(code2 ? { code2 } : {}) }
   }
   const transferClassification = fields.choice(spec.transferClassification, profile.transferClassifications,

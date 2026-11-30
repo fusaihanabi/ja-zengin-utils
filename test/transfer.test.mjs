@@ -3,7 +3,8 @@ import { test } from "node:test"
 import { runInNewContext } from "node:vm"
 import {
   createZenginFile, createZenginRecord, MAX_TOTAL_AMOUNT, MAX_TRANSFER_AMOUNT, parseZenginFile, parseZenginRecord,
-  normalizeZenginKana, summarizeZenginFile, validateBankAccount, validateZenginFile, ZENGIN_RECORD_LENGTH, zenginRecordLayouts,
+  normalizeZenginKana, summarizeZenginFile, validateBankAccount, validateRecipientName, validateZenginFile,
+  ZENGIN_RECORD_LENGTH, zenginRecordLayouts,
 } from "../dist/index.js"
 import { sampleTransfer } from "../docs/sample.mjs"
 
@@ -169,6 +170,7 @@ test("text creation and account diagnostics report UTF-16 input indexes", () => 
   const detail = { ...first, recipient: { ...first.recipient, recipientName: "A😀*" } }
   const file = { header, records: [detail] }
   for (const [result, byteOffset] of [
+    [validateRecipientName(detail.recipient.recipientName), undefined],
     [validateBankAccount(detail.recipient), undefined],
     [createZenginRecord(detail), 50],
     [createZenginFile(file), 170],
@@ -181,6 +183,50 @@ test("text creation and account diagnostics report UTF-16 input indexes", () => 
     ])
     assert.doesNotMatch(JSON.stringify(diagnostics), /😀|\*/u)
   }
+})
+
+test("recipient name preflight matches account, record and file validation in both profiles", () => {
+  const thirtyBytes = "ｶﾞ".repeat(15)
+  for (const [recipientName, chibaOutcome, kiraboshiOutcome] of [
+    [" ABC", "invalid_padding", 4],
+    ["ABC ", "invalid_padding", "invalid_padding"],
+    ["A B", 3, 3],
+    ["A/B", "invalid_character", 3],
+    ["ｦ", 1, "invalid_character"],
+    ["", "required_field", "required_field"],
+    ["   ", "required_field", "required_field"],
+    [thirtyBytes, 30, 30],
+    [thirtyBytes + "A", "field_overflow", "field_overflow"],
+    [null, "invalid_format", "invalid_format"],
+  ]) {
+    const detail = { ...first, recipient: { ...first.recipient, recipientName } }
+    for (const [options, outcome] of [[{ profile: "chiba-web-eb" }, chibaOutcome], [kiraboshi, kiraboshiOutcome]]) {
+      const name = validateRecipientName(recipientName, options)
+      const account = validateBankAccount(detail.recipient, options)
+      const record = createZenginRecord(detail, options)
+      const file = createZenginFile({ header, records: [detail] }, options)
+      if (typeof outcome === "number") {
+        assert.deepEqual(ok(name), { byteLength: outcome })
+        assert.equal(account.ok, true)
+        assert.equal(ok(parseZenginRecord(ok(record), options)).recipient.recipientName, recipientName)
+        assert.equal(ok(parseZenginFile(ok(file), options)).records[0].recipient.recipientName, recipientName)
+      } else {
+        const nameIssues = issues(name)
+        assert.deepEqual(nameIssues.map(({ code, field }) => [code, field]), [[outcome, "recipientName"]])
+        assert.deepEqual(issues(account), nameIssues)
+        for (const result of [record, file]) {
+          assert.deepEqual(issues(result).map(({ recordNumber, recordType, byteOffset, ...issue }) => issue), nameIssues)
+        }
+      }
+    }
+  }
+})
+
+test("recipient name validation uses the default bank profile and reports input positions", () => {
+  assert.deepEqual(validateRecipientName("A B"), { ok: true, value: { byteLength: 3 } })
+  const [invalid] = issues(validateRecipientName("/A"))
+  assert.deepEqual(invalid, { code: "invalid_character", field: "recipientName", expected: "accountName", inputIndex: 0 })
+  assert.deepEqual(issues(validateRecipientName("A", { profile: "accountName" })), [{ code: "invalid_option", field: "profile" }])
 })
 
 test("input indexes are present for EDI text and omitted on overflow and parsing", () => {

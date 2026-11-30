@@ -1,4 +1,4 @@
-import { createZenginFile, normalizeZenginKana, parseZenginFile, validateZenginKana, zenginProfiles } from "./lib/index.js"
+import { createZenginFile, normalizeZenginKana, parseZenginFile, validateRecipientName, zenginProfiles, zenginRecordLayouts } from "./lib/index.js"
 import { sampleTransfer } from "./sample.mjs"
 
 const element = id => document.getElementById(id)
@@ -38,6 +38,7 @@ const issueLabels = {
   amount_mismatch: "トレーラーの金額不一致",
 }
 const amountFormat = new Intl.NumberFormat("ja-JP")
+const recipientNameMaxBytes = zenginRecordLayouts.data.recipientName.length
 let objectUrl
 let parseRevision = 0
 
@@ -47,23 +48,16 @@ function status(id, message, kind = "") {
   target.dataset.kind = kind
 }
 
-function kanaOptions() {
-  return { profile: zenginProfiles[profile.value].recipientKanaProfile, maxBytes: 30, allowEmpty: false }
-}
-
-function showKanaStatus(id, validation) {
+function showRecipientNameStatus(id, value) {
+  const validation = validateRecipientName(value, { profile: profile.value })
   if (validation.ok) {
-    status(id, `有効 · ${validation.byteLength} / 30 バイト`, "success")
+    status(id, `有効 · ${validation.value.byteLength} / ${recipientNameMaxBytes} バイト`, "success")
     return
   }
   const issue = validation.issues[0]
-  const detail = issue.code === "invalid_character" ? `（文字列位置 ${issue.index + 1}、UTF-16）` : ""
-  status(id, (issueLabels[issue.code] ?? issue.code) + detail, "error")
-}
-
-function refreshKana() {
-  preview.hidden = true
-  showKanaStatus("kana-status", validateZenginKana(kana.value, kanaOptions()))
+  const detail = issue.inputIndex === undefined ? "" : `（文字列位置 ${issue.inputIndex + 1}、UTF-16）`
+  const message = issue.code === "invalid_padding" ? "受取人名の前後のスペースを確認してください" : issueLabels[issue.code] ?? issue.code
+  status(id, message + detail, "error")
 }
 
 function clearDownload() {
@@ -90,12 +84,16 @@ function refreshProfile() {
   if (settings.lineEndings.includes(selected)) lineEnding.value = selected
   element("eof-option").hidden = !settings.allowsEof
   if (!settings.allowsEof) eof.checked = false
-  refreshKana()
+  showRecipientNameStatus("kana-status", kana.value)
+  if (!preview.hidden) showNormalizedKana()
   clearDownload()
   clearParse()
 }
 
-kana.addEventListener("input", refreshKana)
+kana.addEventListener("input", () => {
+  preview.hidden = true
+  showRecipientNameStatus("kana-status", kana.value)
+})
 profile.addEventListener("change", refreshProfile)
 lineEnding.addEventListener("change", clearDownload)
 eof.addEventListener("change", clearDownload)
@@ -119,10 +117,10 @@ if (navigator.clipboard?.writeText) {
   }
 }
 
-element("normalize").addEventListener("click", () => {
-  const result = normalizeZenginKana(kana.value, kanaOptions())
+function showNormalizedKana() {
+  const result = normalizeZenginKana(kana.value, { profile: zenginProfiles[profile.value].recipientKanaProfile })
   element("kana-output").textContent = result.value
-  showKanaStatus("kana-preview-status", result.validation)
+  showRecipientNameStatus("kana-preview-status", result.value)
   element("kana-changes").replaceChildren(...result.changes.slice(0, 30).map(change => {
     const item = document.createElement("li")
     item.textContent = `${change.index + 1}番目  ${JSON.stringify(change.before)} → ${JSON.stringify(change.after)}`
@@ -134,7 +132,9 @@ element("normalize").addEventListener("click", () => {
     element("kana-changes").append(item)
   }
   preview.hidden = false
-})
+}
+
+element("normalize").addEventListener("click", showNormalizedKana)
 
 element("generate").addEventListener("click", () => {
   clearDownload()

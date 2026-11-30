@@ -9,10 +9,12 @@ TypeScript utilities for Zengin kana and Japanese bulk bank transfer files with 
 `npm install ja-zengin-utils` will be available after publication. From the source checkout, run `npm run build` to use the entry point at `dist/index.js`.
 
 ```ts
-import { createZenginFile, normalizeZenginKana, parseZenginFile } from "ja-zengin-utils"
+import { createZenginFile, normalizeZenginKana, parseZenginFile, validateRecipientName } from "ja-zengin-utils"
 
-const name = normalizeZenginKana("デモ カナ", { maxBytes: 30, allowEmpty: false })
-if (!name.validation.ok) throw new Error("Check the recipient name")
+const profile = "chiba-web-eb"
+const { value: recipientName } = normalizeZenginKana("デモ カナ")
+const nameCheck = validateRecipientName(recipientName, { profile })
+if (!nameCheck.ok) throw new Error("Check the recipient name")
 
 const output = createZenginFile({
   header: {
@@ -23,21 +25,21 @@ const output = createZenginFile({
   records: [{
     type: "data",
     recipient: {
-      bankCode: "0000", branchCode: "000", depositType: "1", accountNumber: "0000002", recipientName: name.value,
+      bankCode: "0000", branchCode: "000", depositType: "1", accountNumber: "0000002", recipientName,
     },
     amount: 12500n,
   }],
-}, { lineEnding: "crlf" })
+}, { profile, lineEnding: "crlf" })
 
 if (output.ok) {
-  const file = parseZenginFile(output.value)
+  const file = parseZenginFile(output.value, { profile })
   if (file.ok) console.log(file.value.trailer.totalAmount) // 12500n
 }
 ```
 
 The example uses fictional data and all-zero bank and branch placeholders. Keep identifiers as ASCII digit strings to preserve leading zeros. Amounts are whole-yen `bigint` values. File APIs take and return `Uint8Array` values. In a browser use `new Uint8Array(await file.arrayBuffer())`. In Node.js pass the buffer returned by `readFile`.
 
-Input normalization is explicit and returns a change list. Record and file writers validate incoming values and apply the specified field padding. Diagnostics contain error codes and location metadata and omit raw account numbers, names, and amounts.
+Input normalization is explicit and returns a change list. `validateRecipientName` checks the recipient name on its own under the selected bank profile. Record and file writers validate incoming values and apply the specified field padding. Diagnostics contain error codes and location metadata and omit raw account numbers, names, and amounts.
 
 ## CDN
 
@@ -45,14 +47,14 @@ After npm publication, import the ESM entry in the browser from [unpkg](https://
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.3.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.4.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.3.0/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
+The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.4.0/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
 
 ## Supported files
 

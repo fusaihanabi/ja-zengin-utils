@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.3.0 — Unreleased
+## 0.4.0 — Unreleased
+
+- Added `validateRecipientName` for standalone name validation using the same bank profile rules as account validation and record creation.
+- Updated the README examples and demo to validate recipient names with the selected bank profile.
+
+## 0.3.0
 
 - Added runtime argument checks to the kana predicate, validator, and normalizer. Invalid options produce an `invalid_option` result before normalization can change the input.
 - Added `invalid_format` to `ZenginKanaIssue` for non-string validation input. TypeScript callers with an exhaustive check of kana issue codes need to handle the new code. Normalizing a non-string value throws `TypeError` with the message `value must be a string`.

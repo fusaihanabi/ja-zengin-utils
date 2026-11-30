@@ -32,7 +32,7 @@ try {
   run([npmCli, "install", "--dry-run=false", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", archive], temporary)
   run(["--input-type=module", "-e", [
     'import assert from "node:assert/strict"',
-    'import { isZenginKanaCharacter, normalizeZenginKana, parseZenginRecord, validateBankAccount, validateZenginKana } from "ja-zengin-utils"',
+    'import { isZenginKanaCharacter, normalizeZenginKana, parseZenginRecord, validateBankAccount, validateRecipientName, validateZenginKana } from "ja-zengin-utils"',
     'assert.equal(validateZenginKana("ｶﾞ").byteLength, 2)',
     'assert.equal(isZenginKanaCharacter(["A"]), false)',
     'assert.deepEqual(validateZenginKana(null), { ok: false, byteLength: null, issues: [{ code: "invalid_format" }] })',
@@ -44,6 +44,8 @@ try {
     'assert.deepEqual(parseZenginRecord(bytes), { ok: true, value: { type: "end" } })',
     'const account = { bankCode: "0000", branchCode: "000", depositType: "1", accountNumber: "0000001", recipientName: "A*" }',
     'assert.deepEqual(validateBankAccount(account), { ok: false, issues: [{ code: "invalid_character", expected: "accountName", field: "recipientName", inputIndex: 1 }] })',
+    'assert.deepEqual(validateRecipientName(account.recipientName), validateBankAccount(account))',
+    'assert.deepEqual(validateRecipientName(" A", { profile: "kiraboshi-business-net" }), { ok: true, value: { byteLength: 2 } })',
   ].join("\n")], temporary)
   copyFileSync(join(root, "scripts", "package-consumer.mts"), join(temporary, "consumer.mts"))
   run([typescript, "--strict", "--noEmit", "--module", "NodeNext", "--target", "ES2020", "consumer.mts"], temporary)

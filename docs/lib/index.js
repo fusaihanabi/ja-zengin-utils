@@ -1,4 +1,4 @@
-export { formatAccountNumber, isAccountNumber, isBankCode, isBranchCode, validateBankAccount } from "./account.js";
+export { formatAccountNumber, isAccountNumber, isBankCode, isBranchCode, validateBankAccount, validateRecipientName } from "./account.js";
 export { createZenginFile, parseZenginFile, summarizeZenginFile, validateZenginFile } from "./file.js";
 export { corporateAbbreviations, formatCorporateAbbreviation, isZenginKanaCharacter, normalizeZenginKana, validateZenginKana, zenginKanaProfiles, } from "./kana.js";
 export { ZENGIN_RECORD_LENGTH, zenginRecordLayouts } from "./layout.js";

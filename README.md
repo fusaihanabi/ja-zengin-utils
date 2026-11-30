@@ -9,10 +9,12 @@
 `npm install ja-zengin-utils` は npm 公開後に利用できます。開発中はこのディレクトリで `npm run build` を実行すると `dist/index.js` を読み込めます。
 
 ```ts
-import { createZenginFile, normalizeZenginKana, parseZenginFile } from "ja-zengin-utils"
+import { createZenginFile, normalizeZenginKana, parseZenginFile, validateRecipientName } from "ja-zengin-utils"
 
-const name = normalizeZenginKana("デモ カナ", { maxBytes: 30, allowEmpty: false })
-if (!name.validation.ok) throw new Error("受取人名を確認してください")
+const profile = "chiba-web-eb"
+const { value: recipientName } = normalizeZenginKana("デモ カナ")
+const nameCheck = validateRecipientName(recipientName, { profile })
+if (!nameCheck.ok) throw new Error("受取人名を確認してください")
 
 const file = createZenginFile({
   header: {
@@ -25,21 +27,21 @@ const file = createZenginFile({
   records: [{
     type: "data",
     recipient: {
-      bankCode: "0000", branchCode: "000", depositType: "1", accountNumber: "0000002", recipientName: name.value,
+      bankCode: "0000", branchCode: "000", depositType: "1", accountNumber: "0000002", recipientName,
     },
     amount: 12500n,
   }],
-}, { lineEnding: "crlf" })
+}, { profile, lineEnding: "crlf" })
 
 if (file.ok) {
-  const parsed = parseZenginFile(file.value)
+  const parsed = parseZenginFile(file.value, { profile })
   if (parsed.ok) console.log(parsed.value.trailer.totalAmount) // 12500n
 }
 ```
 
 例はすべて架空です。銀行・支店コードのゼロは形式確認用のプレースホルダーです。金額には円単位の `bigint` を使い、銀行・支店・口座の各番号は半角数字の文字列で渡します。ブラウザでは `new Uint8Array(await file.arrayBuffer())`、Node.js では `readFile` の戻り値を直接解析できます。
 
-正規化では変換箇所を取得できます。振込ファイル生成時は渡された値を検証し、数字・文字項目を規定のバイト幅に整形します。診断にはコード、項目名、レコード番号、バイト位置などが含まれ、元の口座番号・受取人名・金額は含まれません。
+正規化では変換箇所を取得できます。`validateRecipientName` は指定した銀行プロファイルで受取人名だけを検証します。振込ファイル生成時は渡された値を検証し、数字・文字項目を規定のバイト幅に整形します。診断にはコード、項目名、レコード番号、バイト位置などが含まれ、元の口座番号・受取人名・金額は含まれません。
 
 ## CDN
 
@@ -47,14 +49,14 @@ npm 公開後は、バージョンを指定して [unpkg](https://unpkg.com/) �
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.3.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.4.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.3.0/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
+jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.4.0/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
 
 ## 対応範囲
 
@@ -70,7 +72,7 @@ npm run check:package
 npm run build:demo
 ```
 
-ライブデモでは全銀カナの検証、架空の総合振込ファイルの生成・保存、端末上のファイルの解析をブラウザ内で試せます。ローカルで確認する場合は `docs/` を HTTP で配信します。[ライブデモ](https://fusaihanabi.github.io/ja-zengin-utils/) · [デモソース](docs/index.html)
+ライブデモでは受取人名の検証、架空の総合振込ファイルの生成・保存、端末上のファイルの解析をブラウザ内で試せます。ローカルで確認する場合は `docs/` を HTTP で配信します。[ライブデモ](https://fusaihanabi.github.io/ja-zengin-utils/) · [デモソース](docs/index.html)
 
 ## 関連ライブラリ
 

@@ -12,11 +12,12 @@ The package exports named ESM functions and TypeScript declarations. The [wire s
 | `formatCorporateAbbreviation(type, position)` | Returns a kana token such as `"ｶ)"` for `("株式会社", "start")`, `"(ｶ)"` for `"middle"`, or `"(ｶ"` for `"end"`. The caller inserts the token at the intended position. |
 | `isBankCode(value)`, `isBranchCode(value)`, `isAccountNumber(value)` | Check exactly 4, 3, or 7 ASCII digits respectively. |
 | `formatAccountNumber(value)` | Accepts a string of 1–7 ASCII digits and returns a seven-digit string padded with leading zeros as a `ZenginResult<string>`. |
+| `validateRecipientName(value, options?)` | Checks a recipient name using the record writer's rules for the selected bank profile. Returns `ZenginResult<{ readonly byteLength: number }>` with the byte length before record padding on success. |
 | `validateBankAccount(account, options?)` | Validates a `RecipientBankAccount` with `bankCode`, `branchCode`, `depositType`, `accountNumber`, and `recipientName`. Returns `ZenginResult<undefined>`. |
 
 Kana options are `profile` (default `accountName`), `maxBytes` (nonnegative safe integer, default unlimited), and `allowEmpty` (default `true`, set to `false` to reject empty and all-space values). Issues and changes use zero-based UTF-16 indices. Change indices refer to the original string. Validation indices refer to the string being validated. `changes` includes input and output text. Keep it local when processing sensitive names.
 
-Omitting options or passing `undefined` uses the defaults. An options argument must otherwise be a non-null object other than an array. An omitted or `undefined` property uses its default. `profile` must be a supported string and `allowEmpty` and normalization switches must be booleans. Each function checks its own options. The input type is checked first, and normalization checks its options before making any changes. A valid limit of `maxBytes: 0` still allows normalization and checks the resulting byte length.
+For kana validation and normalization, omitting options or passing `undefined` uses the defaults. An options argument must otherwise be a non-null object other than an array. An omitted or `undefined` property uses its default. `profile` must be a supported string and `allowEmpty` and normalization switches must be booleans. Each function checks its own options. The input type is checked first, and normalization checks its options before making any changes. A valid limit of `maxBytes: 0` still allows normalization and checks the resulting byte length.
 
 Normalization converts supported hiragana and full-width katakana to half-width kana, converts corresponding full-width letters, digits, selected punctuation and spaces, uppercases ASCII letters, and folds full-width voice marks and yen signs to their wire representations. `expandSmallKana`, `replaceLongVowelMark`, and `replaceMiddleDot` default to `true` and convert common small kana to regular-sized kana, long vowel marks to hyphens, and middle dots to periods. Set the respective option to `false` to retain that distinction. Unsupported characters remain available for review. Values are never truncated. Spacing, kanji readings, and corporate name components should come from the caller. The `corporateAbbreviations` object lists the recognized terms.
 
@@ -30,6 +31,8 @@ The frozen `zenginKanaProfiles` object gives exact character sets. All include u
 | `customerCode` | Space |
 | `edi` | Space, ASCII backslash, half-width corner brackets, parentheses, hyphen, slash, period |
 | `kiraboshiRecipient` | Same as EDI with kana `ｦ` excluded |
+
+`validateRecipientName` uses `ZenginRecordOptions` and defaults to `chiba-web-eb`. It checks the supplied string as-is against the profile's character set, the required name, the 30-byte limit, and the rules for spaces. Both profiles reject trailing spaces. `kiraboshi-business-net` allows leading spaces. Name issues identify `field: "recipientName"`, and an unsupported profile produces `invalid_option` with `field: "profile"`. A non-string name produces `invalid_format`.
 
 ## Records and files
 
@@ -60,4 +63,4 @@ Write options use a concrete `lineEnding`, a boolean `finalNewline`, and a boole
 
 For `invalid_character` in a record text field, `byteOffset` points to the start of the field in the prospective output during creation and to the offending byte in the input during parsing. For example, `AB*` in the first recipient name of a file with no separators yields offset `170` during creation and `172` during parsing.
 
-For `invalid_character` in a text field supplied to `validateBankAccount`, `createZenginRecord`, or `createZenginFile`, each issue also has an `inputIndex`. It is a zero-based UTF-16 index into the exact string passed for that field, using the same units as `validateZenginKana`'s `index`. If you pass normalized text, the index refers to that normalized string. For example, the recipient name `A😀*` produces `inputIndex` values `1` and `3`. File creation still reports the field's output `byteOffset` for both issues. Parsing reports the input `byteOffset` without an `inputIndex`.
+For `invalid_character` in a text field supplied to `validateRecipientName`, `validateBankAccount`, `createZenginRecord`, or `createZenginFile`, each issue has an `inputIndex`. It is a zero-based UTF-16 index into the exact string passed for that field, using the same units as `validateZenginKana`'s `index`. If you pass normalized text, the index refers to that normalized string. For example, the recipient name `A😀*` produces `inputIndex` values `1` and `3`. File creation still reports the field's output `byteOffset` for both issues. Parsing reports the input `byteOffset` without an `inputIndex`.
