@@ -49,14 +49,14 @@ npm 公開後は、バージョンを指定して [unpkg](https://unpkg.com/) �
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.4.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.4.1/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.4.0/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
+jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.4.1/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
 
 ## 対応範囲
 

@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.4.0 — Unreleased
+## 0.4.1 — Unreleased
+
+- Reduced memory use during `validateZenginFile` by validating detail records and separators without retaining them for the rest of the scan.
+
+## 0.4.0
 
 - Added `validateRecipientName` for standalone name validation using the same bank profile rules as account validation and record creation.
 - Updated the README examples and demo to validate recipient names with the selected bank profile.

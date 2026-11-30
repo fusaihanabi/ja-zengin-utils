@@ -150,7 +150,9 @@ function violatesPolicy(present: boolean, policy: FramingPolicy): boolean {
   return present ? policy === "forbid" : policy === "require"
 }
 
-export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptions = {}): ZenginResult<ParsedZenginFile> {
+function scanZenginFile(
+  bytes: Uint8Array, options: ParseZenginFileOptions, records?: ZenginDataRecord[],
+): ZenginResult<Omit<ParsedZenginFile, "records">> {
   const profile = getProfile(options)
   if (!profile) return failure({ code: "invalid_option", field: "profile" })
   if (!isByteArray(bytes)) return failure({ code: "invalid_format", expected: "Uint8Array" })
@@ -168,9 +170,9 @@ export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptio
   let recordSeparators: ZenginLineEnding[] | undefined
   const allowMixed = requested === "auto" && profile.allowsMixedLineEndings
   let header: ZenginHeaderRecord | undefined
-  const records: ZenginDataRecord[] = []
   let trailer: ZenginTrailerRecord | undefined
   let trailerOffset = 0
+  let dataCount = 0
   let totalAmount = 0n
   let byteOffset = 0
   let recordNumber = 1
@@ -192,7 +194,7 @@ export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptio
     if ((recordType === "header" && header) || (recordType === "trailer" && trailer)) {
       return failure({ ...location, code: "duplicate_record", recordType })
     }
-    if (recordType !== expected && !(expected === "data" && records.length > 0 && recordType === "trailer")) {
+    if (recordType !== expected && !(expected === "data" && dataCount > 0 && recordType === "trailer")) {
       return failure({ ...location, code: "record_order", recordType, expected })
     }
     byteOffset += ZENGIN_RECORD_LENGTH
@@ -223,7 +225,7 @@ export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptio
       }
       const totals: ZenginIssue[] = []
       const trailerLocation = { recordType: "trailer", recordNumber: recordNumber - 1 } as const
-      if (trailer.count !== records.length) {
+      if (trailer.count !== dataCount) {
         totals.push({ ...trailerLocation, code: "count_mismatch", field: "count",
           byteOffset: trailerOffset + zenginRecordLayouts.trailer.count.offset })
       }
@@ -232,7 +234,7 @@ export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptio
           byteOffset: trailerOffset + zenginRecordLayouts.trailer.totalAmount.offset })
       }
       if (totals.length) return failure(...totals)
-      return success({ header, records, trailer, framing: {
+      return success({ header, trailer, framing: {
         lineEnding,
         ...(recordSeparators ? { recordSeparators } : {}),
         finalNewline: actualEnding !== "none",
@@ -243,10 +245,11 @@ export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptio
     switch (recordType) {
       case "header": header = record; break
       case "data": {
-        if (records.length >= MAX_TRANSFER_COUNT) {
-          return failure({ ...location, code: "field_overflow", field: "count", expected: MAX_TRANSFER_COUNT, actual: records.length + 1 })
+        if (dataCount >= MAX_TRANSFER_COUNT) {
+          return failure({ ...location, code: "field_overflow", field: "count", expected: MAX_TRANSFER_COUNT, actual: dataCount + 1 })
         }
-        records.push(record)
+        dataCount++
+        records?.push(record)
         totalAmount += record.amount
         break
       }
@@ -262,19 +265,27 @@ export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptio
         && !profile.lineEndings.includes(actualEnding) ? profile.lineEndings.join("|") : lineEnding, actual: actualEnding })
     }
     if (lineEnding !== "mixed" && actualEnding !== lineEnding) {
-      recordSeparators = new Array<ZenginLineEnding>(recordNumber - 1).fill(lineEnding)
+      if (records) recordSeparators = new Array<ZenginLineEnding>(recordNumber - 1).fill(lineEnding)
       lineEnding = "mixed"
     }
     recordSeparators?.push(actualEnding)
     byteOffset += separators[actualEnding].length
     recordNumber++
   }
-  const recordType: RecordType = !header ? "header" : !records.length ? "data" : !trailer ? "trailer" : "end"
-  return failure({ code: "missing_record", recordType, recordNumber: byteOffset === 0 ? 1 : (header ? 2 : 1) + records.length + Number(!!trailer),
+  const recordType: RecordType = !header ? "header" : dataCount === 0 ? "data" : !trailer ? "trailer" : "end"
+  return failure({ code: "missing_record", recordType, recordNumber: byteOffset === 0 ? 1 : (header ? 2 : 1) + dataCount + Number(!!trailer),
     byteOffset })
 }
 
+export function parseZenginFile(bytes: Uint8Array, options: ParseZenginFileOptions = {}): ZenginResult<ParsedZenginFile> {
+  const records: ZenginDataRecord[] = []
+  const result = scanZenginFile(bytes, options, records)
+  if (!result.ok) return result
+  const { header, trailer, framing } = result.value
+  return success({ header, records, trailer, framing })
+}
+
 export function validateZenginFile(bytes: Uint8Array, options: ParseZenginFileOptions = {}): ZenginResult<undefined> {
-  const result = parseZenginFile(bytes, options)
+  const result = scanZenginFile(bytes, options)
   return result.ok ? success(undefined) : result
 }

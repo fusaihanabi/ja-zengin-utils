@@ -329,6 +329,30 @@ test("trailer count and amount mismatches are independently reported", () => {
   assert.equal(issues(validateZenginFile(updated(golden, 367, "000000017301")))[0].code, "amount_mismatch")
 })
 
+test("file validation preserves diagnostic details and order", () => {
+  const mixed = ok(createZenginFile(sampleTransfer, {
+    ...kiraboshi, lineEnding: "mixed", recordSeparators: ["crlf", "crlf", "lf", "crlf"],
+    finalNewline: true, finalLineEnding: "cr", eof: true,
+  }))
+  for (const [bytes, options, codes] of [
+    [golden.subarray(0, -1), {}, ["invalid_length"]],
+    [golden.subarray(0, -ZENGIN_RECORD_LENGTH), {}, ["missing_record"]],
+    [bytesFrom(headerBytes, trailerBytes, endBytes), {}, ["record_order"]],
+    [bytesFrom(golden, endBytes), {}, ["duplicate_record"]],
+    [updated(golden, 170, "*"), {}, ["invalid_character"]],
+    [updated(golden, 361, "000003000000017301"), {}, ["count_mismatch", "amount_mismatch"]],
+    [golden, { ...kiraboshi, finalNewline: "require" }, ["invalid_line_ending"]],
+    [mixed, { ...kiraboshi, lineEnding: "crlf" }, ["invalid_line_ending"]],
+    [mixed, { ...kiraboshi, finalNewline: "forbid" }, ["invalid_line_ending"]],
+    [mixed, { ...kiraboshi, eof: "forbid" }, ["invalid_eof"]],
+    [mixed.subarray(0, -1), { ...kiraboshi, eof: "require" }, ["invalid_eof"]],
+  ]) {
+    const parsed = parseZenginFile(bytes, options)
+    assert.deepEqual(issues(parsed).map(issue => issue.code), codes)
+    assert.deepEqual(validateZenginFile(bytes, options), parsed)
+  }
+})
+
 test("framing variants round-trip with explicit final newline and EOF policies", () => {
   const endings = { none: [], crlf: [13, 10], cr: [13], lf: [10] }
   for (const [lineEnding, separator] of Object.entries(endings)) {
@@ -363,6 +387,21 @@ test("Kiraboshi auto parsing preserves mixed separators and a distinct end-recor
   const noInterRecordNewline = ok(createZenginFile(sampleTransfer, { profile, finalNewline: true, finalLineEnding: "cr" }))
   assert.deepEqual(ok(parseZenginFile(noInterRecordNewline, { profile })).framing,
     { lineEnding: "none", finalNewline: true, finalLineEnding: "cr", eof: false })
+})
+
+test("late separator changes validate and preserve all parsed boundaries", () => {
+  const data = { header, records: Array(20).fill(first) }
+  const framing = {
+    lineEnding: "mixed", recordSeparators: [...Array(data.records.length + 1).fill("crlf"), "lf"],
+    finalNewline: true, finalLineEnding: "cr", eof: true,
+  }
+  const bytes = ok(createZenginFile(data, { ...kiraboshi, ...framing }))
+  const options = { ...kiraboshi, finalNewline: "require", eof: "require" }
+  assert.deepEqual(validateZenginFile(bytes, options), { ok: true, value: undefined })
+  const parsed = ok(parseZenginFile(bytes, options))
+  assert.equal(parsed.records.length, data.records.length)
+  assert.deepEqual(parsed.framing, framing)
+  assert.deepEqual(ok(createZenginFile(parsed, { ...kiraboshi, ...parsed.framing })), bytes)
 })
 
 test("Kiraboshi explicit inter-record separators permit an independent final newline", () => {
