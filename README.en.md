@@ -43,20 +43,32 @@ Input normalization is explicit and returns a change list. `validateRecipientNam
 
 `inspectZenginFile` validates the file and returns its count, total amount, and framing information. Use `parseZenginFile` to read the individual records.
 
+To inspect a file as it is read, pass an async iterable of byte chunks to `inspectZenginStream`. In Node.js, use `createReadStream`.
+
+```ts
+import { createReadStream } from "node:fs"
+import { inspectZenginStream } from "ja-zengin-utils"
+
+const result = await inspectZenginStream(createReadStream("fictional-zengin.dat"), { profile: "chiba-web-eb" })
+if (result.ok) console.log(result.value.totalAmount)
+```
+
+The [browser demo](docs/app.mjs) shows how to use `File.stream()` as a source.
+
 ## CDN
 
 After npm publication, import the ESM entry in the browser from [unpkg](https://unpkg.com/) or [jsDelivr](https://www.jsdelivr.com/) using a pinned version.
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.5.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.6.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.5.0/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
+The jsDelivr equivalent is `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.6.0/dist/index.js`. These examples apply after publication. The demo uses the bundled modules.
 
 ## Supported files
 

@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { runInNewContext } from "node:vm"
 import {
-  createZenginFile, createZenginRecord, inspectZenginFile, MAX_TOTAL_AMOUNT, MAX_TRANSFER_AMOUNT, parseZenginFile, parseZenginRecord,
+  createZenginFile, createZenginRecord, inspectZenginFile, inspectZenginStream, MAX_TOTAL_AMOUNT, MAX_TRANSFER_AMOUNT,
+  parseZenginFile, parseZenginRecord,
   normalizeZenginKana, summarizeZenginFile, validateBankAccount, validateRecipientName, validateZenginFile,
   ZENGIN_RECORD_LENGTH, zenginRecordLayouts,
 } from "../dist/index.js"
@@ -371,6 +372,87 @@ test("file inspection and validation preserve diagnostic details and order", () 
     assert.deepEqual(validateZenginFile(bytes, options), parsed)
     assert.deepEqual(inspectZenginFile(bytes, options), parsed)
   }
+})
+
+async function* chunks(...parts) {
+  yield* parts
+}
+
+test("stream inspection matches byte inspection at every split position", async () => {
+  const crlf = ok(createZenginFile(sampleTransfer, { lineEnding: "crlf", finalNewline: true }))
+  const mixed = ok(createZenginFile(sampleTransfer, {
+    ...kiraboshi, lineEnding: "mixed", recordSeparators: ["none", "crlf", "cr", "lf"],
+    finalNewline: true, finalLineEnding: "crlf", eof: true,
+  }))
+  const empty = new Uint8Array(0)
+  for (const [bytes, options] of [
+    [empty, {}], [golden, {}], [crlf, {}],
+    [mixed, { ...kiraboshi, finalNewline: "require", eof: "require" }],
+    [mixed.subarray(0, -1), { ...kiraboshi, eof: "require" }],
+    [bytesFrom(mixed, "X"), kiraboshi], [bytesFrom(mixed, Uint8Array.of(0x1a)), kiraboshi],
+    [bytesFrom(golden, endBytes), {}], [bytesFrom(golden, endBytes.subarray(0, -1)), {}],
+    [bytesFrom(Uint8Array.of(0, 0, 0xfe, 0xff), golden), {}],
+    [crlf.subarray(0, ZENGIN_RECORD_LENGTH + 1), { lineEnding: "crlf" }],
+    [golden.subarray(0, -1), {}], [updated(golden, 170, "*"), {}],
+    [updated(golden, 361, "000003000000017301"), {}],
+  ]) {
+    const expected = inspectZenginFile(bytes, options)
+    for (let offset = 0; offset <= bytes.length; offset++) {
+      const actual = await inspectZenginStream(chunks(bytes.subarray(0, offset), empty, bytes.subarray(offset)), options)
+      assert.deepEqual(actual, expected, `split at byte ${offset}`)
+    }
+  }
+})
+
+test("stream inspection handles one-byte chunks and buffers reused by the producer", async () => {
+  const bytes = ok(createZenginFile(sampleTransfer, {
+    ...kiraboshi, lineEnding: "crlf", finalNewline: true, finalLineEnding: "lf", eof: true,
+  }))
+  for (const size of [1, 37]) {
+    async function* reusedChunks() {
+      const chunk = Buffer.alloc(size)
+      for (let offset = 0; offset < bytes.length; offset += size) {
+        const part = bytes.subarray(offset, offset + size)
+        chunk.set(part)
+        yield chunk.subarray(0, part.length)
+      }
+    }
+    assert.deepEqual(await inspectZenginStream(reusedChunks(), kiraboshi), inspectZenginFile(bytes, kiraboshi))
+  }
+})
+
+test("stream inspection closes early on format errors and distinguishes source errors", async () => {
+  assert.equal(issues(await inspectZenginStream([golden]))[0].code, "invalid_format")
+  assert.deepEqual(issues(await inspectZenginStream(chunks(golden.subarray(0, 7), "text"))), [
+    { code: "invalid_format", expected: "Uint8Array", byteOffset: 7 },
+  ])
+
+  let opened = false
+  async function* unopened() { opened = true; yield golden }
+  assert.equal(issues(await inspectZenginStream(unopened(), { lineEnding: "lf" }))[0].code, "invalid_option")
+  assert.equal(opened, false)
+
+  let closed = false
+  async function* malformed() {
+    try {
+      yield updated(golden, 170, "*")
+      assert.fail("The remainder of the source should not be requested")
+    } finally {
+      closed = true
+    }
+  }
+  assert.equal(issues(await inspectZenginStream(malformed()))[0].code, "invalid_character")
+  assert.equal(closed, true)
+
+  async function* withBom() {
+    yield Uint8Array.of(0xff, 0xfe)
+    assert.fail("A complete BOM can be rejected before requesting more bytes")
+  }
+  assert.equal(issues(await inspectZenginStream(withBom()))[0].code, "unsupported_encoding")
+
+  const error = new Error("read failed after the end record")
+  async function* interrupted() { yield golden; throw error }
+  await assert.rejects(inspectZenginStream(interrupted()), caught => caught === error)
 })
 
 test("framing variants round-trip with explicit final newline and EOF policies", () => {

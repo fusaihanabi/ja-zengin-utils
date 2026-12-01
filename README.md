@@ -45,20 +45,32 @@ if (file.ok) {
 
 `inspectZenginFile` はファイルを検証し、件数、合計金額、改行情報を返します。各明細を読み出す場合は `parseZenginFile` を使います。
 
+ファイルを分割して読み込む場合は `inspectZenginStream` にバイト列の非同期イテレーターを渡します。Node.js では `createReadStream` を使えます。
+
+```ts
+import { createReadStream } from "node:fs"
+import { inspectZenginStream } from "ja-zengin-utils"
+
+const result = await inspectZenginStream(createReadStream("fictional-zengin.dat"), { profile: "chiba-web-eb" })
+if (result.ok) console.log(result.value.totalAmount)
+```
+
+ブラウザでの利用例は、`File.stream()` を使う [デモ](docs/app.mjs) にあります。
+
 ## CDN
 
 npm 公開後は、バージョンを指定して [unpkg](https://unpkg.com/) または [jsDelivr](https://www.jsdelivr.com/) からブラウザ用の ESM を読み込めます。
 
 ```html
 <script type="module">
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.5.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.6.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
   // { ok: true, byteLength: 6 }
 </script>
 ```
 
-jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.5.0/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
+jsDelivr の配布先は `https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.6.0/dist/index.js` です。掲載の URL は公開後の利用例です。デモは同梱のモジュールを使います。
 
 ## 対応範囲
 

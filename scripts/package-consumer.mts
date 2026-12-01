@@ -1,4 +1,4 @@
-import { createZenginFile, inspectZenginFile, parseZenginFile, validateRecipientName, validateZenginFile, validateZenginKana } from "ja-zengin-utils"
+import { createZenginFile, inspectZenginFile, inspectZenginStream, parseZenginFile, validateRecipientName, validateZenginFile, validateZenginKana } from "ja-zengin-utils"
 import type {
   ParseZenginFileOptions, ZenginDataRecord, ZenginFileData, ZenginFileInspection, ZenginIssue, ZenginKanaIssue, ZenginResult,
 } from "ja-zengin-utils"
@@ -28,6 +28,10 @@ function checkInspection(bytes: Uint8Array, options?: ParseZenginFileOptions): Z
   return inspectZenginFile(bytes, options)
 }
 
+function checkStream(chunks: AsyncIterable<Uint8Array>, options?: ParseZenginFileOptions): Promise<ZenginResult<ZenginFileInspection>> {
+  return inspectZenginStream(chunks, options)
+}
+
 const invalidKanaInput: ZenginKanaIssue = { code: "invalid_format" }
 
-export { check, checkFile, checkInspection, checkRecipientName, getInputIndex, invalidKanaInput, validateZenginKana }
+export { check, checkFile, checkInspection, checkRecipientName, checkStream, getInputIndex, invalidKanaInput, validateZenginKana }

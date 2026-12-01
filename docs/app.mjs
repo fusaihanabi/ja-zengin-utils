@@ -1,4 +1,4 @@
-import { createZenginFile, inspectZenginFile, normalizeZenginKana, validateRecipientName, zenginProfiles, zenginRecordLayouts } from "./lib/index.js"
+import { createZenginFile, inspectZenginStream, normalizeZenginKana, validateRecipientName, zenginProfiles, zenginRecordLayouts } from "./lib/index.js"
 import { sampleTransfer } from "./sample.mjs"
 
 const element = id => document.getElementById(id)
@@ -41,6 +41,7 @@ const amountFormat = new Intl.NumberFormat("ja-JP")
 const recipientNameMaxBytes = zenginRecordLayouts.data.recipientName.length
 let objectUrl
 let parseRevision = 0
+let fileReader
 
 function status(id, message, kind = "") {
   const target = element(id)
@@ -70,6 +71,11 @@ function clearDownload() {
 
 function clearParse() {
   parseRevision++
+  if (fileReader) {
+    const reader = fileReader
+    fileReader = undefined
+    void reader.cancel().catch(() => {})
+  }
   parseButton.disabled = !file.files.length
   parseResult.hidden = true
   parseErrors.hidden = true
@@ -149,6 +155,14 @@ element("generate").addEventListener("click", () => {
   status("generate-status", `${result.value.byteLength} バイトのファイルを生成しました。`, "success")
 })
 
+async function* fileChunks(reader) {
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) return
+    yield value
+  }
+}
+
 parseButton.addEventListener("click", async () => {
   const selectedFile = file.files[0]
   if (!selectedFile) return
@@ -157,10 +171,12 @@ parseButton.addEventListener("click", async () => {
   const selectedProfile = profile.value
   parseButton.disabled = true
   status("parse-status", "端末内で読み取り中です。")
+  let reader
   try {
-    const input = await selectedFile.arrayBuffer()
+    reader = selectedFile.stream().getReader()
+    fileReader = reader
+    const result = await inspectZenginStream(fileChunks(reader), { profile: selectedProfile })
     if (revision !== parseRevision) return
-    const result = inspectZenginFile(new Uint8Array(input), { profile: selectedProfile })
     if (!result.ok) {
       status("parse-status", "ファイルの検証に失敗しました。", "error")
       for (const issue of result.issues.slice(0, 12)) {
@@ -186,6 +202,13 @@ parseButton.addEventListener("click", async () => {
   } catch {
     if (revision === parseRevision) status("parse-status", "ファイルを読み取れませんでした。", "error")
   } finally {
+    if (reader) {
+      if (fileReader === reader) {
+        fileReader = undefined
+        await reader.cancel().catch(() => {})
+      }
+      reader.releaseLock()
+    }
     if (revision === parseRevision) parseButton.disabled = false
   }
 })

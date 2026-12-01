@@ -1,6 +1,6 @@
 {
   "name": "ja-zengin-utils",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Dependency-free TypeScript utilities for Japanese Zengin kana and fixed-width bulk transfers",
   "type": "module",
   "types": "./dist/index.d.ts",

@@ -3,6 +3,7 @@ import { failure, success } from "./errors.js";
 import { ZENGIN_RECORD_LENGTH, zenginRecordLayouts } from "./layout.js";
 import { getProfile } from "./profiles.js";
 import { getRecordType, MAX_TRANSFER_AMOUNT, MAX_TRANSFER_COUNT, readRecord, writeRecord, } from "./record.js";
+import { StreamWindow } from "./stream.js";
 const eofByte = 0x1a;
 const separators = Object.freeze({ none: [], crlf: [0x0d, 0x0a], cr: [0x0d], lf: [0x0a] });
 const policies = ["allow", "require", "forbid"];
@@ -122,12 +123,7 @@ export function createZenginFile(data, options = {}) {
 function violatesPolicy(present, policy) {
     return present ? policy === "forbid" : policy === "require";
 }
-function scanZenginFile(bytes, options, records) {
-    const profile = getProfile(options);
-    if (!profile)
-        return failure({ code: "invalid_option", field: "profile" });
-    if (!isByteArray(bytes))
-        return failure({ code: "invalid_format", expected: "Uint8Array" });
+function scanSettings(profile, options) {
     const { lineEnding: requested = "auto", finalNewline = "allow", eof = "allow" } = options;
     if (requested !== "auto" && !profile.lineEndings.includes(requested))
         return failure({ code: "invalid_option", field: "lineEnding" });
@@ -137,7 +133,16 @@ function scanZenginFile(bytes, options, records) {
     if (!policies.includes(eof) || (eof === "require" && !profile.allowsEof)) {
         return failure({ code: "invalid_option", field: "eof" });
     }
-    if (hasUnicodeBom(bytes))
+    return success({ profile, requested, finalNewline, eof });
+}
+/** Request a full window, or the remaining bytes if the input has ended. */
+function* scanRecords({ profile, requested, finalNewline, eof }, records) {
+    let prefix = yield { offset: 0, length: 2 };
+    if (prefix[0] === 0xef && prefix[1] === 0xbb)
+        prefix = yield { offset: 0, length: 3 };
+    if (prefix[0] === 0 && prefix[1] === 0)
+        prefix = yield { offset: 0, length: 4 };
+    if (hasUnicodeBom(prefix))
         return failure({ code: "unsupported_encoding", byteOffset: 0, actual: "Unicode BOM" });
     let lineEnding = requested === "auto" ? undefined : requested;
     let recordSeparators;
@@ -149,9 +154,11 @@ function scanZenginFile(bytes, options, records) {
     let totalAmount = 0n;
     let byteOffset = 0;
     let recordNumber = 1;
-    while (byteOffset < bytes.length) {
+    while (true) {
+        const segment = yield { offset: byteOffset, length: ZENGIN_RECORD_LENGTH };
+        if (segment.length === 0)
+            break;
         const location = { recordNumber, byteOffset };
-        const segment = bytes.subarray(byteOffset, byteOffset + ZENGIN_RECORD_LENGTH);
         const control = segment.findIndex(byte => byte === 0x0d || byte === 0x0a || byte === eofByte);
         if (control >= 0) {
             const recordType = getRecordType(segment[0]);
@@ -172,7 +179,10 @@ function scanZenginFile(bytes, options, records) {
             return failure({ ...location, code: "record_order", recordType, expected });
         }
         byteOffset += ZENGIN_RECORD_LENGTH;
-        const actualEnding = lineEndingAt(bytes, byteOffset);
+        // A boundary may contain CRLF, an EOF marker, and the first byte of trailing data.
+        const boundary = yield { offset: byteOffset, length: 4 };
+        const actualEnding = lineEndingAt(boundary, 0);
+        const separatorLength = separators[actualEnding].length;
         if (recordType === "end" && header && trailer && lineEnding !== undefined) {
             const terminal = { recordType, recordNumber, byteOffset };
             if (violatesPolicy(actualEnding !== "none", finalNewline)) {
@@ -184,18 +194,23 @@ function scanZenginFile(bytes, options, records) {
                 return failure({ ...terminal, code: "invalid_line_ending",
                     expected: profile.allowsMixedLineEndings ? profile.lineEndings.join("|") : lineEnding, actual: actualEnding });
             }
-            byteOffset += separators[actualEnding].length;
-            const hasEof = bytes[byteOffset] === eofByte;
+            byteOffset += separatorLength;
+            const hasEof = boundary[separatorLength] === eofByte;
             if (violatesPolicy(hasEof, profile.allowsEof ? eof : "forbid")) {
                 return failure({ code: "invalid_eof", recordType, recordNumber, byteOffset, expected: profile.allowsEof ? eof : "forbid" });
             }
             byteOffset += Number(hasEof);
-            if (byteOffset !== bytes.length) {
-                const extraType = getRecordType(bytes[byteOffset]);
-                if (!hasEof && extraType && extraType !== "data" && bytes.length - byteOffset >= ZENGIN_RECORD_LENGTH) {
-                    return failure({ code: "duplicate_record", recordType: extraType, recordNumber: recordNumber + 1, byteOffset });
+            const suffixLength = separatorLength + Number(hasEof);
+            if (boundary.length > suffixLength) {
+                const extraByte = boundary[suffixLength];
+                const extraType = getRecordType(extraByte);
+                if (!hasEof && extraType && extraType !== "data") {
+                    const extra = yield { offset: byteOffset, length: ZENGIN_RECORD_LENGTH };
+                    if (extra.length === ZENGIN_RECORD_LENGTH) {
+                        return failure({ code: "duplicate_record", recordType: extraType, recordNumber: recordNumber + 1, byteOffset });
+                    }
                 }
-                return failure({ code: bytes[byteOffset] === eofByte ? "invalid_eof" : "trailing_data", recordType, recordNumber, byteOffset });
+                return failure({ code: extraByte === eofByte ? "invalid_eof" : "trailing_data", recordType, recordNumber, byteOffset });
             }
             const totals = [];
             const trailerLocation = { recordType: "trailer", recordNumber: recordNumber - 1 };
@@ -235,10 +250,10 @@ function scanZenginFile(bytes, options, records) {
                 trailerOffset = location.byteOffset;
                 break;
         }
-        if (byteOffset === bytes.length)
+        if (boundary.length === 0)
             break;
-        if (bytes[byteOffset] === eofByte || bytes[byteOffset + separators[actualEnding].length] === eofByte) {
-            return failure({ code: "invalid_eof", recordType, recordNumber, byteOffset: byteOffset + separators[actualEnding].length });
+        if (boundary[0] === eofByte || boundary[separatorLength] === eofByte) {
+            return failure({ code: "invalid_eof", recordType, recordNumber, byteOffset: byteOffset + separatorLength });
         }
         lineEnding ?? (lineEnding = actualEnding);
         if (!profile.lineEndings.includes(actualEnding) || (!allowMixed && actualEnding !== lineEnding)) {
@@ -251,12 +266,29 @@ function scanZenginFile(bytes, options, records) {
             lineEnding = "mixed";
         }
         recordSeparators?.push(actualEnding);
-        byteOffset += separators[actualEnding].length;
+        byteOffset += separatorLength;
         recordNumber++;
     }
     const recordType = !header ? "header" : dataCount === 0 ? "data" : !trailer ? "trailer" : "end";
     return failure({ code: "missing_record", recordType, recordNumber: byteOffset === 0 ? 1 : (header ? 2 : 1) + dataCount + Number(!!trailer),
         byteOffset });
+}
+function scanZenginFile(bytes, options, records) {
+    const profile = getProfile(options);
+    if (!profile)
+        return failure({ code: "invalid_option", field: "profile" });
+    if (!isByteArray(bytes))
+        return failure({ code: "invalid_format", expected: "Uint8Array" });
+    const settings = scanSettings(profile, options);
+    if (!settings.ok)
+        return settings;
+    const scanner = scanRecords(settings.value, records);
+    let step = scanner.next();
+    while (!step.done) {
+        const { offset, length } = step.value;
+        step = scanner.next(bytes.subarray(offset, offset + length));
+    }
+    return step.value;
 }
 export function parseZenginFile(bytes, options = {}) {
     const records = [];
@@ -271,9 +303,48 @@ export function validateZenginFile(bytes, options = {}) {
     return result.ok ? success(undefined) : result;
 }
 export function inspectZenginFile(bytes, options = {}) {
-    const result = scanZenginFile(bytes, options);
+    return inspectionResult(scanZenginFile(bytes, options));
+}
+function inspectionResult(result) {
     if (!result.ok)
         return result;
     const { trailer, framing } = result.value;
     return success({ count: trailer.count, totalAmount: trailer.totalAmount, framing });
+}
+export async function inspectZenginStream(chunks, options = {}) {
+    const profile = getProfile(options);
+    if (!profile)
+        return failure({ code: "invalid_option", field: "profile" });
+    if (chunks == null || typeof chunks[Symbol.asyncIterator] !== "function") {
+        return failure({ code: "invalid_format", expected: "AsyncIterable<Uint8Array>" });
+    }
+    const settings = scanSettings(profile, options);
+    if (!settings.ok)
+        return settings;
+    const input = new StreamWindow();
+    const scanner = scanRecords(settings.value);
+    let step = scanner.next();
+    let received = 0;
+    for await (const chunk of chunks) {
+        if (!isByteArray(chunk))
+            return failure({ code: "invalid_format", expected: "Uint8Array", byteOffset: received });
+        if (chunk.length === 0)
+            continue;
+        received += chunk.length;
+        input.supply(chunk);
+        while (!step.done) {
+            const { offset, length } = step.value;
+            const bytes = input.read(offset, length);
+            if (!bytes)
+                break;
+            step = scanner.next(bytes);
+        }
+        if (step.done)
+            return inspectionResult(step.value);
+    }
+    while (!step.done) {
+        const { offset, length } = step.value;
+        step = scanner.next(input.read(offset, length, true));
+    }
+    return inspectionResult(step.value);
 }

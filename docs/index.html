@@ -89,7 +89,7 @@ validateRecipientName(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>)
           </section>
           <section class="card" aria-labelledby="parse-title">
             <h3 id="parse-title">ローカルファイルを検証</h3>
-            <p class="card-description" id="file-help">振込ファイルは端末内で読み取ります。</p>
+            <p class="card-description" id="file-help">振込ファイルを端末内で分割して読み取ります。</p>
             <label for="file">総合振込の固定長ファイル</label>
             <input id="file" type="file" aria-describedby="file-help">
             <div class="actions">
@@ -137,7 +137,7 @@ validateRecipientName(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>)
         </div>
         <div class="card">
           <dt><code>createZenginFile</code> <code>parseZenginFile</code> <code>inspectZenginFile</code> <code>validateZenginFile</code></dt>
-          <dd><code>Uint8Array</code> を入出力に使います。<code>inspectZenginFile</code> は検証済みの件数、合計金額、改行情報を返します。円額は <code>bigint</code> です。</dd>
+          <dd><code>Uint8Array</code> を入出力に使います。概要は <code>inspectZenginFile</code> と <code>inspectZenginStream</code> で取得できます。円額は <code>bigint</code> です。</dd>
         </div>
       </dl>
     </section>
@@ -149,14 +149,14 @@ validateRecipientName(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>)
         <div>
           <h3>unpkg</h3>
           <div class="copy-row">
-            <pre class="code-block" tabindex="0"><code id="unpkg-url">https://unpkg.com/ja-zengin-utils@0.5.0/dist/index.js</code></pre>
+            <pre class="code-block" tabindex="0"><code id="unpkg-url">https://unpkg.com/ja-zengin-utils@0.6.0/dist/index.js</code></pre>
             <button class="secondary" type="button" data-copy="unpkg-url" aria-label="unpkgのURLをコピー" hidden>コピー</button>
           </div>
         </div>
         <div>
           <h3>jsDelivr</h3>
           <div class="copy-row">
-            <pre class="code-block" tabindex="0"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.5.0/dist/index.js</code></pre>
+            <pre class="code-block" tabindex="0"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-zengin-utils@0.6.0/dist/index.js</code></pre>
             <button class="secondary" type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
           </div>
         </div>
@@ -164,7 +164,7 @@ validateRecipientName(<span class="code-string">"ﾃﾞﾓ ｶﾅ"</span>)
       <p class="status" role="status" data-copy-status></p>
       <h3 class="guide-note">HTML で使う例</h3>
       <pre class="code-block" tabindex="0" aria-label="unpkgでESMを使うHTMLの例"><code>&lt;script type="module"&gt;
-  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.5.0/dist/index.js"
+  import { validateZenginKana } from "https://unpkg.com/ja-zengin-utils@0.6.0/dist/index.js"
 
   const result = validateZenginKana("ﾃﾞﾓ ｶﾅ", { maxBytes: 30 })
 &lt;/script&gt;</code></pre>

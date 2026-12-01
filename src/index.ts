@@ -1,7 +1,7 @@
 export { formatAccountNumber, isAccountNumber, isBankCode, isBranchCode, validateBankAccount, validateRecipientName } from "./account.js"
 export type { BankAccount, RecipientBankAccount } from "./account.js"
 export type { RecordType, ZenginErrorCode, ZenginIssue, ZenginResult } from "./errors.js"
-export { createZenginFile, inspectZenginFile, parseZenginFile, summarizeZenginFile, validateZenginFile } from "./file.js"
+export { createZenginFile, inspectZenginFile, inspectZenginStream, parseZenginFile, summarizeZenginFile, validateZenginFile } from "./file.js"
 export type {
   CreateZenginFileOptions, FramingPolicy, ParsedZenginFile, ParseZenginFileOptions, ZenginFileData,
   ZenginFileFraming, ZenginFileInspection, ZenginFileSummary,

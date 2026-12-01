@@ -32,7 +32,7 @@ try {
   run([npmCli, "install", "--dry-run=false", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", archive], temporary)
   run(["--input-type=module", "-e", [
     'import assert from "node:assert/strict"',
-    'import { createZenginFile, inspectZenginFile, isZenginKanaCharacter, normalizeZenginKana, parseZenginRecord, validateBankAccount, validateRecipientName, validateZenginFile, validateZenginKana } from "ja-zengin-utils"',
+    'import { createZenginFile, inspectZenginFile, inspectZenginStream, isZenginKanaCharacter, normalizeZenginKana, parseZenginRecord, validateBankAccount, validateRecipientName, validateZenginFile, validateZenginKana } from "ja-zengin-utils"',
     'assert.equal(validateZenginKana("ｶﾞ").byteLength, 2)',
     'assert.equal(isZenginKanaCharacter(["A"]), false)',
     'assert.deepEqual(validateZenginKana(null), { ok: false, byteLength: null, issues: [{ code: "invalid_format" }] })',
@@ -52,6 +52,8 @@ try {
     'assert.ok(file.ok)',
     'assert.deepEqual(validateZenginFile(file.value), { ok: true, value: undefined })',
     'assert.deepEqual(inspectZenginFile(file.value), { ok: true, value: { count: 1, totalAmount: 1n, framing: { lineEnding: "none", finalNewline: false, eof: false } } })',
+    'async function* chunks() { yield file.value.subarray(0, 119); yield file.value.subarray(119) }',
+    'assert.deepEqual(await inspectZenginStream(chunks()), inspectZenginFile(file.value))',
   ].join("\n")], temporary)
   copyFileSync(join(root, "scripts", "package-consumer.mts"), join(temporary, "consumer.mts"))
   run([typescript, "--strict", "--noEmit", "--module", "NodeNext", "--target", "ES2020", "consumer.mts"], temporary)

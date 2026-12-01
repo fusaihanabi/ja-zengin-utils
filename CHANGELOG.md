@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.5.0 — Unreleased
+## 0.6.0 — Unreleased
+
+- Added `inspectZenginStream` for file summaries from an async iterable of byte chunks. Stream and byte-array inspection share validation and report the same file offsets.
+- Updated the browser demo to read files in chunks and cancel the previous read when the file or bank profile changes.
+
+## 0.5.0
 
 - Added `inspectZenginFile` to validate a file and return its verified count, total amount, and framing without retaining the detail records or the mixed-separator history.
 - Updated the demo and the README usage examples to display file summaries using `inspectZenginFile`.
